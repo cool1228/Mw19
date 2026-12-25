@@ -17,6 +17,9 @@ const pics=()=>{for(const c of d.querySelectorAll('.card')){const t=c.textConten
   const box=c.querySelector('.sil')||c;if(box.querySelector('img.gs'))continue;const u=window.GS&&(g?GS.gunShot():GS.opShot());if(!u)continue;
   if(box!==c)box.innerHTML='';const i=d.createElement('img');i.className='gs';i.src=u;i.style.cssText='width:100%;max-height:90px;object-fit:contain';box.appendChild(i)}};
 w.setInterval(pics,700);
+// the lobby's own gunsmith slot buttons open the real attachment list
+const SLOTS={Muzzle:'muzzle',Barrel:'barrel',Laser:'laser',Optic:'optic',Stock:'stock',Underbarrel:'under',Ammunition:'mag'};
+d.addEventListener('click',e=>{const p=e.target.closest&&e.target.closest('[data-slot]'),s=p&&SLOTS[p.dataset.slot];if(!s||!window.GS)return;e.stopPropagation();e.preventDefault();GS.open(d,null,s)},true);
 const SK=['factory','gilded','dune','arctic','crimson'];let sil='';
 function open(kind){d.getElementById('arm')?.remove();const o=d.createElement('div');o.id='arm';d.body.appendChild(o);
   const gun=kind=='Primary weapon',W=WEAPONS.mp5,cur=SK[SET.C.skin]||'factory';

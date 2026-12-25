@@ -48,8 +48,8 @@ function snap(obj,side){shot=shot||new T.WebGLRenderer({alpha:true,antialias:tru
   cam.position.copy(c);side&&s.z>s.x?cam.position.x+=5:cam.position.z+=5;cam.lookAt(c);shot.render(sc,cam);return shot.domElement.toDataURL()}
 const gunShot=()=>{try{const w=GUN.vm.world.children[0].clone();w.position.set(0,0,0);w.rotation.set(0,0,0);return snap(w,true)}catch(_){return''}};
 const opShot=()=>{try{const m=T.SkeletonUtils.clone(model);m.position.set(0,0,0);m.rotation.set(0,Math.PI,0);return snap(m,false)}catch(_){return''}};
-function open(d,done){d.getElementById('gsm')?.remove();const o=d.createElement('div');o.id='gsm';let slot='optic';
-  o.style.cssText='position:fixed;inset:0;z-index:10000;background:#07090c;color:#fff;overflow:auto;padding:8px max(14px,env(safe-area-inset-right)) 14px max(14px,env(safe-area-inset-left));font:13px Saira,sans-serif';d.body.appendChild(o);
+function open(d,done,at){d.getElementById('gsm')?.remove();const o=d.createElement('div');o.id='gsm';let slot=at||'optic';
+  o.style.cssText='position:fixed;inset:0;z-index:10000;background:#07090c;color:#fff;overflow:auto;touch-action:pan-y;padding:8px max(14px,env(safe-area-inset-right)) 14px max(14px,env(safe-area-inset-left));font:13px Saira,sans-serif';d.body.appendChild(o);
   const btn=(k,t,on)=>`<button data-k="${k}" style="font:inherit;color:#fff;background:${on?'#3a3010':'#151a21'};border:1px solid ${on?'#ffc23d':'#39414d'};padding:8px 10px;margin:0 4px 4px 0">${t}</button>`;
   const rows=[['Damage','damage',1,0],['Range','range',1,0],['Magazine','mag',1,0],['Reload (s)','reload',1,1],['ADS time (ms)','ads',1000,1],['Vertical recoil','v',1000,1],['Side recoil','h',1000,1],['Hip spread','spread',1000,1],['ADS move','adsMove',100,0]];
   const draw=()=>{const s=stats(),a=item(slot);
