@@ -56,20 +56,20 @@ html body #ui.paused .panel button:hover,html body #ui.paused .panel button:acti
 html body #pz{width:42px;height:42px;background:#131417c0;border:1px solid #ffffff2e;border-left:3px solid #93b1d1;border-radius:0;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 8px 18px #0008;font-size:12px}
 
 </style>
-</head><body>
+</head><body><div id="loadbox" style="position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#0b0e11;color:#fff;font:600 14px system-ui;text-align:center;padding:24px"><div style="width:min(70vw,360px);height:8px;background:#ffffff22;border-radius:4px;overflow:hidden"><i style="display:block;height:100%;width:0;background:#f5b041"></i></div><p>Loading… 0%</p></div>
 <div id="help">Loading…</div><div id="rot">Turn your phone sideways</div><div id="dot"><i></i><i></i><i></i><i></i><b></b></div>
 <div class="b" id="fire">Fire</div><div class="b" id="ads">ADS</div><div class="b" id="rel">Reload</div><div class="b" id="skin">Skin</div><div class="b" id="wfov">FOV<br>90°</div><div class="b" id="insp">Inspect</div><div id="fovbox">FOV <input type="range" min="60" max="160" step="1" value="90"><span>90°</span></div><div class="b" id="tune">Tune</div><div id="panel"></div><div id="hit">✕</div>
 <div id="hud"><div id="ammo"></div><span id="info"></span><div id="bar"><i id="tac"></i></div></div>
 <div id="st"></div><div id="kn"></div>
 <div class="b" id="J">Jump</div><div class="b" id="S">Slide</div><div class="b" id="R">Sprint</div><div class="b" id="V">View</div><div class="b" id="F">FPS<br>Max</div>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
-<script src="js/part1.js"></script>
-<script src="js/aray.js"></script><script src="js/part2.js"></script>
-<script src="js/map.js"></script><script src="js/part3.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/GLTFExporter.js"></script>
-<script>
+<script type="text/x-run" data-src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js" data-size="603000"></script>
+<script type="text/x-run" data-src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js" data-size="110000"></script>
+<script type="text/x-run" data-src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js" data-size="12000"></script>
+<script type="text/x-run" data-src="js/part1.js" data-size="783717"></script>
+<script type="text/x-run" data-src="js/aray.js" data-size="4825161"></script><script type="text/x-run" data-src="js/part2.js" data-size="9318427"></script>
+<script type="text/x-run" data-src="js/map.js" data-size="3140"></script><script type="text/x-run" data-src="js/part3.js" data-size="2215522"></script>
+<script type="text/x-run" data-src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/GLTFExporter.js" data-size="70000"></script>
+<script type="text/x-run">
 window.gameModel=async kind=>{
   const glb=(o,animations=[])=>new Promise(ok=>new T.GLTFExporter().parse(o,ok,{binary:true,animations}));
   if(kind=='weapon'){const g=GUN.vm.world.children[0].clone();g.position.set(0,0,0);g.traverse(m=>{if(m.isMesh){m.material=GUN.vm.origs[m.userData.slot].clone();m.material.roughnessMap=null;m.userData={}}});return glb(g)}
@@ -79,8 +79,8 @@ window.gameModel=async kind=>{
   who.traverse(o=>{if(!o.isMesh)return;const body=o.isSkinnedMesh;o.material=new T.MeshStandardMaterial(body?{color:0xd63a00,emissive:0x1c0700,roughness:.6,metalness:.15,skinning:true}:{map:tex,metalness:.3,roughness:.45,side:T.DoubleSide})});
   return glb(who,[T.AnimationClip.findByName(chr.animations,'Idle_Loop')])};
 </script>
-<script src="js/part4.js"></script>
-<script>
+<script type="text/x-run" data-src="js/part4.js" data-size="12905537"></script>
+<script type="text/x-run">
 const SWAP=(()=>{
 let f,ready=false,ig=false,shown=false;
 window.closeSettings=()=>UI.back();
@@ -114,7 +114,7 @@ const fn=(on,inGame=false)=>{fn.on=on;ig=inGame;if(!f){if(!on)return;make()}
   if(ready){f.contentWindow.__off=!on;if(on&&!was)f.contentWindow.focus();else if(!on&&was){f.blur();window.focus()}}};
 return fn})();
 </script>
-<script>
+<script type="text/x-run">
 window.UICSS=":root{--a:#d9a441;--p:rgba(10,13,15,.78);--l:rgba(255,255,255,.13);--t:#dfe3e4;--m:#8b9497}\n#V,#F,#skin,#wfov,#tune,#gfx,#gfxp,#cfgb,#cfg,#fovbox{display:none!important}#help{display:none}\n#ui{position:fixed;inset:0;z-index:20;display:none;color:var(--t);font:500 13px/1.3 \"Arial Narrow\",\"Roboto Condensed\",\"Helvetica Neue\",system-ui,sans-serif;letter-spacing:.04em;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);box-sizing:border-box;flex-direction:column}\n#ui.show{display:flex;animation:fade .25s}@keyframes fade{from{opacity:0}}\n#ui button,#ui select{font:600 13px \"Arial Narrow\",\"Roboto Condensed\",system-ui;letter-spacing:.08em;color:var(--t);background:rgba(255,255,255,.07);border:1px solid var(--l);border-radius:2px;padding:8px 12px;text-transform:uppercase;cursor:pointer;touch-action:manipulation}\n#ui select{background:#171c1f}#ui button:hover,#ui .f{border-color:var(--a)!important}#ui button.sel{border-color:var(--a);color:#fff;background:rgba(217,164,65,.18);box-shadow:inset 3px 0 var(--a)}\n#nav{display:flex;gap:4px;align-items:center;padding:8px 16px;background:linear-gradient(#000c,#0000)}\n#nav b{margin-right:14px;font-size:15px;letter-spacing:.3em}#nav button{background:none;border:0;border-bottom:2px solid transparent;font-size:14px}#nav button.sel{background:none;box-shadow:none;border-bottom-color:var(--a)}\n#body{flex:1;min-height:0;display:flex;padding:4px 16px 12px;gap:12px}\n.panel{background:var(--p);border:1px solid var(--l);border-top:2px solid var(--a);padding:12px;overflow:auto;touch-action:pan-y;box-sizing:border-box;width:min(290px,42vw);align-self:flex-start;max-height:100%}\n.panel.wide{width:min(620px,100%)}.panel h2{margin:0 0 2px;font-size:22px;letter-spacing:.14em}.panel small{color:var(--m);display:block;margin-bottom:8px}\n#ui .big{display:block;width:100%;font-size:22px;padding:14px;margin-top:10px;background:var(--a);color:#14110a;border:0;text-align:left;letter-spacing:.2em}\n.card{display:block;width:100%;text-align:left;margin:5px 0}.card i{display:block;font-style:normal;color:var(--m);font-size:11px}\n.stat{display:grid;grid-template-columns:90px 1fr 64px;gap:8px;align-items:center;margin:3px 0;font-size:11px;text-transform:uppercase}.stat u{height:3px;background:#fff2;text-decoration:none}.stat u i{display:block;height:100%;background:var(--t)}\n#drag{flex:1;touch-action:none;cursor:grab;position:relative}#drag span{position:absolute;bottom:4px;right:4px;color:var(--m);font-size:11px}\n#tabs{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px}\n.row{display:grid;grid-template-columns:minmax(110px,1fr) minmax(0,1.4fr) 44px;gap:8px;align-items:center;margin:5px 0;text-transform:uppercase;font-size:12px}.row input{width:100%;min-width:0;accent-color:#d9a441}\n.row.keys{grid-template-columns:minmax(100px,1fr) 1fr 1fr}.note{color:var(--m);font-size:11px;margin:8px 0}\n.paused{background:rgba(4,6,8,.55)}\nbody.touch.playing .b.hb{display:grid}\n.b.hb{right:auto!important;bottom:auto!important;border-radius:4px;border:1px solid #fff7;background:rgba(10,13,15,.5);font:600 11px \"Arial Narrow\",system-ui;text-transform:uppercase;letter-spacing:.08em;text-align:center;z-index:2;touch-action:none}\n#fire.b.hb{border-radius:50%}.b.hb.on{background:rgba(217,164,65,.75)}\n#hud{display:none;text-transform:uppercase;font:600 13px \"Arial Narrow\",system-ui;letter-spacing:.08em;min-width:190px;background:linear-gradient(90deg,#0000,#0008,#0000);padding:4px 12px}\nbody.playing #hud,body.playing .g{display:block}#ammo{font-size:16px}#info{font-size:10px;opacity:.6}#bar{height:2px}#bar i{background:var(--a)}\nbody:not(.playing) #dot,body:not(.playing) #hit,body:not(.playing) #st,body:not(.playing) #kn{visibility:hidden}\n.g{display:none;position:fixed;pointer-events:none;text-shadow:0 1px 3px #000;text-transform:uppercase;font:600 12px \"Arial Narrow\",system-ui;letter-spacing:.1em;z-index:1}\n#cmp{top:calc(6px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%)}\n#feed{top:calc(10px + env(safe-area-inset-top,0px));right:calc(12px + env(safe-area-inset-right,0px));text-align:right}#feed div{background:#0008;padding:3px 8px;margin-bottom:3px;border-right:2px solid var(--a)}\n#prompt{left:50%;top:60%;transform:translateX(-50%)}\n#pz{position:fixed;display:none;top:calc(8px + env(safe-area-inset-top,0px));left:calc(10px + env(safe-area-inset-left,0px));width:40px;height:34px;z-index:3;background:#0006;border:1px solid #fff5;color:#fff;border-radius:2px;font:700 14px system-ui}body.playing #pz{display:block}\n#hit{font-size:0!important;width:22px;height:22px}#hit:before,#hit:after{content:'';position:absolute;left:10px;top:0;width:2px;height:22px;background:linear-gradient(currentColor 32%,#0000 32% 68%,currentColor 68%)}#hit:before{transform:rotate(45deg)}#hit:after{transform:rotate(-45deg)}\n#ed{position:fixed;left:50%;top:calc(6px + env(safe-area-inset-top,0px));transform:translateX(-50%);display:none;z-index:30;background:#000d;border:1px solid #d9a441;padding:8px;gap:6px;align-items:center;flex-wrap:wrap;justify-content:center;width:min(520px,92vw);font:600 11px system-ui;text-transform:uppercase}\n#ed button{font:600 11px system-ui;color:#fff;background:#fff2;border:0;padding:8px}#ed input{width:80px}body.editing .b.hb{display:grid;z-index:25;outline:1px dashed #fff8}body.editing #stk{display:grid}.b.pick{outline:2px solid #d9a441!important}\n#stk{display:none;border-radius:50%!important}body.playing.touch.fixed #stk{display:grid;pointer-events:none;opacity:.5}\n#rot{z-index:40}#load{position:fixed;inset:0;z-index:19;background:#0b0e10;display:grid;place-items:center;letter-spacing:.4em;font:600 14px system-ui}\nbody:not(.playing):not(.editing) .b.hb{display:none!important}\n";
 // ===== Lobby, menus, HUD =====
 const UI=(()=>{
@@ -295,4 +295,4 @@ const api={root,apply,play,editHud:startEdit,input,get mode(){return mode},set m
 const wait=setInterval(()=>{if(!(window.__ok&&GUN.ready&&document.getElementById('gfx')))return;clearInterval(wait);
   cap=C.fps;GUN.setSkin(C.skin);GFX.apply(GFX.name);load_.remove();window.UI=api;place();set('lobby');if(C.gyro&&!DeviceMotionEvent.requestPermission)gyro()},100);
 return api})();
-</script></body></html>
+</script><script src="js/loader.js"></script></body></html>
