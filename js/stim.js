@@ -1,6 +1,6 @@
 // Tactical Stim: state, HUD, and a left-arm IK animation on the existing viewmodel
 window.STIM=(()=>{
-const DUR=1.8,HIT=.85,BOOST=4,HEAL=50,MAXHP=100;
+const DUR=1.8,HIT=.52,BOOST=4,HEAL=50,MAXHP=100;
 let t=-1,charges=2,hp=MAXHP,boost=0,item;
 const css=document.createElement('style');css.textContent='#stimfx{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 62%,rgba(60,230,190,.32))}#stimhud{position:fixed;right:calc(14px + env(safe-area-inset-right,0px));bottom:calc(64px + env(safe-area-inset-bottom,0px));text-align:right;pointer-events:none;font:600 14px Saira,sans-serif;color:#fff;text-shadow:0 1px 3px #000}';
 document.head.appendChild(css);
@@ -20,12 +20,20 @@ new THREE.GLTFLoader().load('js/stim.glb',g=>{const T=THREE,m=g.scene;m.updateMa
   model=new T.Group();model.add(turn);model.scale.setScalar(.24/len)},undefined,e=>console.warn('stim model missing',e));
 function make(scene){item=new THREE.Group();item.add(model);scene.add(item)}
 // synthesized cues: pouch, cap, jab, hiss, breath
-let ac;const CUES=[[.2,'bandpass',900,.16,.25],[.5,'highpass',3500,.03,.7],[.8,'lowpass',500,.09,1],[.84,'highpass',5000,.3,.35],[1.2,'bandpass',600,.38,.18]];
+let ac;const CUES=[[.12,'bandpass',900,.16,.25],[.32,'highpass',3500,.03,.7],[.48,'lowpass',500,.09,1],[.53,'highpass',5000,.3,.35],[.95,'bandpass',600,.38,.18]];
 function cue([,type,freq,dur,vol]){try{ac=ac||new AudioContext();ac.resume();const b=ac.createBuffer(1,ac.sampleRate*dur,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.min(1,i/200)*Math.pow(1-i/d.length,2);
   const n=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();n.buffer=b;f.type=type;f.frequency.value=freq;g.gain.value=vol*(window.SET?SET.C.vMaster*SET.C.vWeapon:.5);n.connect(f);f.connect(g);g.connect(ac.destination);n.start()}catch(_){}}
 // time, hand position in camera space (null = on the weapon), needle direction
 // keys: [time, hand position (null = on the weapon), grip direction, finger opening]
-const UP=[.1,1,.1],KEYS=[[0,null,UP,0],[.15,[-.17,-.21,-.34],UP,.9],[.25,[-.23,-.39,-.3],UP,.55],[.4,[-.15,-.15,-.32],UP,0],[.65,[-.1,-.105,-.29],[.45,.9,.15],0],[.73,[-.112,-.092,-.3],[.45,.9,.1],0],[.8,[-.074,-.138,-.253],[.55,.8,.3],0],[.87,[-.08,-.132,-.261],[.52,.83,.27],.03],[.98,[-.078,-.137,-.258],[.55,.82,.25],0],[1.1,[-.086,-.14,-.264],[.5,.85,.2],.05],[1.24,[-.16,-.22,-.3],UP,.15],[1.37,[-.24,-.4,-.3],UP,.5],[1.52,[-.18,-.21,-.34],UP,1],[1.65,null,UP,.25],[DUR,null,UP,0]];
+const UP=[.1,1,.1],KEYS=[
+// 0-6 release, 7-12 retrieval, 13-18 vertical reveal (with overshoot)
+[0,null,UP,0],[.1,[-.19,-.29,-.33],UP,.8],[.135,[-.27,-.34,-.3],UP,0],[.2,[-.23,-.245,-.31],[.25,.95,.1],0],[.29,[-.148,-.132,-.32],[.02,1,.08],0],[.335,[-.151,-.146,-.32],UP,0],
+// 19-24 wrist turn, 25-30 downward activation, 31-36 settle
+[.4,[-.132,-.122,-.298],[.6,.72,.35],0],[.5,[-.15,-.172,-.254],[.82,.48,.3],0],[.55,[-.151,-.174,-.253],[.84,.45,.3],0],[.6,[-.149,-.163,-.257],[.82,.49,.3],0],
+// 37-60 sustained pose with slight finger and wrist changes
+[.7,[-.148,-.161,-.259],[.81,.5,.3],.025],[.83,[-.151,-.164,-.258],[.83,.47,.3],0],[1,[-.149,-.16,-.26],[.81,.5,.3],.02],
+// 61-72 relax, 73-81 outward arc, 82-90 exit, 91-108 weapon recovery
+[1.2,[-.172,-.152,-.286],[.3,.93,.15],.08],[1.34,[-.245,-.148,-.31],[-.25,.96,0],.04],[1.5,[-.31,-.37,-.3],[-.3,.95,0],0],[1.58,[-.22,-.27,-.34],UP,.8],[1.7,null,UP,.15],[DUR,null,UP,0]];
 const smooth=u=>u*u*(3-2*u),clamp=u=>Math.max(0,Math.min(1,u)),ramp=(t,a,b)=>smooth(clamp((t-a)/(b-a))),wp=o=>o.getWorldPosition(new THREE.Vector3());
 // spline through the keys, so the hand accelerates and settles instead of moving linearly
 function sample(keys,time,home){const T=THREE,n=keys.length,x=Math.max(0,Math.min(keys[n-1][0],time));let i=1;while(i<n-1&&x>keys[i][0])i++;
@@ -44,13 +52,16 @@ function hand3(scene,A,keys,time,home,sway){const k=fovScale(),now=sample(keys,t
 function grip(item,r,A,dir,out){const h=wp(r.hand),m=wp(r.mid),axis=wp(r.pky).sub(wp(r.idx)).normalize(),palm=axis.clone().cross(m.clone().sub(h)).normalize().multiplyScalar(-A.side);
   if(axis.dot(dir)<0)axis.negate();item.position.copy(h).lerp(m,.85).addScaledVector(palm,.022).addScaledVector(axis,out);item.quaternion.setFromUnitVectors(new THREE.Vector3(1,0,0),axis);return axis}
 function pose(scene,root,arms){const A=arms.find(a=>a.side<0);if(item)item.visible=false;if(t<0||!A||!model)return null;if(!item)make(scene);
-  const down=ramp(t,0,.24)*(1-ramp(t,1.35,1.72)),x=t-.8,hit=x>0?Math.exp(-x*18)*Math.sin(x*42):0;
+  const down=ramp(t,0,.2)*(1-ramp(t,1.5,1.7)),x=t-.5,hit=x>0?Math.exp(-x*18)*Math.sin(x*42):0,y=t-1.7,land=y>0?Math.sin(Math.PI*y/(DUR-1.7)):0;
+  root.position.x+=.05*down;root.position.y+=-.085*down+hit*.004-land*.005;root.position.z+=hit*.005;root.rotation.z-=.15*down;root.rotation.x+=hit*.012+land*.012;scene.updateMatrixWorld(true);
   root.position.x+=.035*down;root.position.y+=-.07*down+hit*.006;root.position.z+=hit*.008;root.rotation.z-=.13*down;root.rotation.x+=hit*.02;scene.updateMatrixWorld(true);
-  const sway=new THREE.Vector3(Math.sin(t*13)*.0015,Math.sin(t*9)*.002+hit*.012,-hit*.01).multiplyScalar(ramp(t,.4,.6)*(1-ramp(t,1.1,1.3)));
+  const sway=new THREE.Vector3(Math.sin(t*13)*.0012,Math.sin(t*9)*.0016+hit*.008,-hit*.007).multiplyScalar(ramp(t,.55,.7)*(1-ramp(t,1,1.2)));
   const r=hand3(scene,A,KEYS,t,wp(A.tip),sway);if(!r)return null;
-  if(t>.25&&t<1.37){item.visible=true;const axis=grip(item,r,A,new THREE.Vector3(.2,1,.1),0);
+  if(t>.12&&t<1.5){item.visible=true;const axis=grip(item,r,A,new THREE.Vector3(.2,1,.1),0);
+    // roll in on the reveal, then turn inward with the wrist and back out on withdrawal
+    item.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(axis,1.2*(1-ramp(t,.15,.3))+.8*ramp(t,.32,.45)*(1-ramp(t,1.18,1.36))));
     item.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(axis,1.8*(1-ramp(t,.27,.6))));
-    inside.position.copy(rest).addScaledVector(delta,ramp(t,.76,.92))}
+    inside.position.copy(rest).addScaledVector(delta,ramp(t,.46,.6))}
   return r.undo}
 const bindCache=new Map();
 function bindQuat(scene,b){if(bindCache.has(b))return bindCache.get(b);let q=null;scene.traverse(o=>{if(q||!o.isSkinnedMesh)return;const i=o.skeleton.bones.indexOf(b),p=o.skeleton.bones.indexOf(b.parent);
