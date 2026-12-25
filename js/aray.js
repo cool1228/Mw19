@@ -10,6 +10,12 @@ const T=(r,n)=>find(r,new RegExp('^J_(Bip|Adj)_'+n+'$'));
 // Aray is re-skinned onto Royal's own skeletons, so she plays exactly his poses and animations.
 const FINGERS=[['Index','Index','index'],['Middle','Middle','middle'],['Ring','Ring','ring'],['Little','Pinky','pinky'],['Thumb','Thumb','thumb']];
 const V3=THREE.Vector3,M4=THREE.Matrix4;
+// Aray's parts share one vertex list, so keep only the vertices a part draws: the removed headpiece must not count towards her height
+function used(src){if(!src.index)return src.clone();const ix=src.index.array,map=new Map(),order=[],out=new Uint32Array(ix.length);
+  for(let i=0;i<ix.length;i++){let n=map.get(ix[i]);if(n===undefined){map.set(ix[i],n=order.length);order.push(ix[i])}out[i]=n}
+  const g=new THREE.BufferGeometry();g.setIndex(new THREE.BufferAttribute(out,1));
+  for(const[name,a]of Object.entries(src.attributes)){const k=a.itemSize,b=new a.array.constructor(order.length*k);order.forEach((v,i)=>{for(let c=0;c<k;c++)b[i*k+c]=a.array[a.isInterleavedBufferAttribute?v*a.data.stride+a.offset+c:v*k+c]});g.setAttribute(name,new THREE.BufferAttribute(b,k,a.normalized))}
+  return g}
 function rebind(ref,vrm,fps){
   const sk=ref.skeleton,bind=sk.boneInverses.map((m,i)=>fps&&sk.bones[i].userData.rest?sk.bones[i].userData.rest.clone():m.clone().invert()),skel=fps?new THREE.Skeleton(sk.bones,bind.map(m=>m.clone().invert())):sk,idx=re=>sk.bones.findIndex(b=>re.test(b.name)),tp=i=>new V3().setFromMatrixPosition(bind[i]);
   const rows=[],add=(v,vc,t,tc,side)=>rows.push({v,vc,t,tc,side});
@@ -36,10 +42,10 @@ function rebind(ref,vrm,fps){
     map.set(v,{D,t,R})}
   // the head, hair, face and skirt bones ride along with their nearest mapped parent
   const head=node('C_Head'),neck=map.get(node('C_Neck'));
-  if(!fps&&head&&neck){const t=idx(/^Head$/);map.set(head,{t,D:new M4().makeTranslation(...tp(t).toArray()).multiply(neck.R).multiply(new M4().makeScale(k,k,k)).multiply(new M4().makeTranslation(...vp('C_Head').negate().toArray()))})}
+  if(!fps&&head&&neck){const t=idx(/^Head$/);map.set(head,{t,D:new M4().makeTranslation(...tp(t).toArray()).multiply(neck.R).multiply(new M4().makeScale(k*.93,k*.93,k*.93)).multiply(new M4().makeTranslation(...vp('C_Head').negate().toArray()))})}
   const find=b=>{for(;b;b=b.parent)if(map.has(b))return map.get(b);return map.values().next().value};
   const out=[];
-  vrm.traverse(o=>{if(!o.isSkinnedMesh||(fps&&/HAIR/i.test([].concat(o.material)[0].name)))return;const g=o.geometry.clone(),P=g.attributes.position,J=g.attributes.skinIndex,W=g.attributes.skinWeight,m=o.skeleton.bones.map(find);
+  vrm.traverse(o=>{if(!o.isSkinnedMesh||/^(Cloth|Helm|Halo)$/i.test([].concat(o.material)[0].name)||(fps&&/HAIR/i.test([].concat(o.material)[0].name)))return;const g=used(o.geometry),P=g.attributes.position,J=g.attributes.skinIndex,W=g.attributes.skinWeight,m=o.skeleton.bones.map(find);
     const ji=new Uint16Array(P.count*4),p=new V3(),q=new V3(),sum=new V3();
     for(let i=0;i<P.count;i++){p.fromBufferAttribute(P,i).applyMatrix4(o.matrixWorld);sum.set(0,0,0);let tot=0;
       for(let c=0;c<4;c++){const w=W.array[i*4+c];if(!w)continue;const e=m[J.array[i*4+c]];sum.addScaledVector(q.copy(p).applyMatrix4(e.D),w);tot+=w;ji[i*4+c]=e.t}
@@ -47,7 +53,7 @@ function rebind(ref,vrm,fps){
     g.setAttribute('skinIndex',new THREE.BufferAttribute(ji,4));g.computeVertexNormals();
     // solid, not see-through: no blending, only cut out fully clear texels (hair, lashes)
     const om=[].concat(o.material)[0],cut=!fps&&(om.transparent||om.alphaTest>0),mt=new THREE.MeshStandardMaterial({map:om.map,color:0xb8b8b8,roughness:.85,metalness:0,side:THREE.DoubleSide,skinning:true,alphaTest:cut?.5:0});mt.name='aray';if(fps)mt.clippingPlanes=[].concat(ref.material)[0].clippingPlanes;
-    const n=new THREE.SkinnedMesh(g,mt);n.frustumCulled=false;n.bind(skel,new M4());out.push(n)});
+    const n=new THREE.SkinnedMesh(g,mt);n.name=om.name;n.frustumCulled=false;n.bind(skel,new M4());out.push(n)});
   return out}
 let armSet=null,bodySet=null;
 // Royal is hidden through his materials: the game keeps switching mesh.visible back on, but never this.
@@ -91,4 +97,4 @@ function sync(){pause();for(const f of document.querySelectorAll('iframe')){try{
   for(const row of d.querySelectorAll('.info p'))if(row.firstChild&&row.firstChild.textContent=='Name')text(row.querySelector('b'),on?'Aray':'Royal')
 }catch(e){console.error('Aray list',e)}}}
 setInterval(sync,300);
-return{frame,prepare,rebind,load,arms(source){src=source;armSet=null;source.updateWorldMatrix(true,true);source.traverse(o=>{if(o.isBone)o.userData.rest=o.matrixWorld.clone()})}}})();
+return{get on(){return on},frame,prepare,rebind,load,arms(source){src=source;armSet=null;source.updateWorldMatrix(true,true);source.traverse(o=>{if(o.isBone)o.userData.rest=o.matrixWorld.clone()})}}})();

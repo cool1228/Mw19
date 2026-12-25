@@ -1,4 +1,4 @@
-// Rebirth Island: loader, fast collision grid and an Arena / Rebirth switch in the lobby
+// Rebirth Island: loader, fast collision grid and the Arena / Rebirth choice
 window.MAP=(()=>{
 let on=false;try{on=localStorage.getItem('map')=='rebirth'}catch(_){}
 const CELL=6,grid=new Map(),big=[],meshes=[];let cache={},built=false;
@@ -61,9 +61,6 @@ M.walk=(P,vel,height,was,dt)=>{
   if(!walking){P.y=Math.max(P.y,target);vel.y=0;return true}
   P.y+=Math.max(-8*dt,Math.min(Math.max(2.5,sp*1.1)*dt,target-P.y));vel.y=0;return true};
 M.all=function*(){const t=new THREE.Triangle(),v={tri:t};for(let m=0;m<meshes.length;m++){const n=meshes[m].geometry.attributes.position.count;for(let i=0;i<n;i+=3){tri(m,i,t);yield v}}};
-// switch lives in the lobby only; changing map reloads the game
-setInterval(()=>{for(const f of document.querySelectorAll('iframe')){try{const d=f.contentDocument;if(!d||!d.body||d.getElementById('map-switch'))continue;
-  const b=d.createElement('button');b.id='map-switch';b.textContent='Map: '+(on?'Rebirth Island':'Arena')+' ⇄';
-  b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:calc(64px + env(safe-area-inset-top));z-index:999;padding:8px 14px;font:600 13px system-ui;color:#fff;background:#14171ddd;border:1px solid #ffffff55;border-radius:6px';
-  b.onclick=e=>{e.stopPropagation();try{localStorage.setItem('map',on?'arena':'rebirth')}catch(_){}location.reload()};d.body.appendChild(b)}catch(_){}}},500);
+// chosen under Game Setup in the lobby; changing map reloads the game
+M.set=id=>{try{localStorage.setItem('map',id)}catch(_){}location.reload()};
 return M})();
