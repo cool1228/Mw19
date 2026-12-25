@@ -7,41 +7,57 @@ const pos=o=>o.getWorldPosition(new THREE.Vector3()),quat=o=>o.getWorldQuaternio
 const basis=(d,s)=>{const x=d.clone().normalize(),y=s.clone().addScaledVector(x,-s.dot(x)).normalize();return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,y,x.clone().cross(y)))};
 const load=k=>new Promise((ok,no)=>new THREE.GLTFLoader().parse(Uint8Array.from(atob(ARAY_DATA[k]),c=>c.charCodeAt(0)).buffer,'',g=>{g.scene.traverse(o=>{if(o.isMesh)o.frustumCulled=false});g.scene.updateMatrixWorld(true);ok(g.scene)},no));
 const T=(r,n)=>find(r,new RegExp('^J_(Bip|Adj)_'+n+'$'));
-// link: target bone, target child, source bone, source child, target side pair, source side pair
-function link(list,t,tc,s,sc,tp,sp){if(!t||!s||!sc||tp.includes(undefined)||sp.includes(undefined))return;
-  const dir=tc?pos(tc).sub(pos(t)):pos(t).sub(pos(t.parent)),off=basis(dir,pos(tp[0]).sub(pos(tp[1]))).invert().multiply(quat(t));list.push({t,s,sc,sp,off})}
-function apply(list){for(const l of list){const q=basis(pos(l.sc).sub(pos(l.s)),pos(l.sp[0]).sub(pos(l.sp[1]))).multiply(l.off);l.t.quaternion.copy(quat(l.t.parent).invert().multiply(q));l.t.updateMatrixWorld(true)}}
+// Aray is re-skinned onto Royal's own skeletons, so she plays exactly his poses and animations.
 const FINGERS=[['Index','Index','index'],['Middle','Middle','middle'],['Ring','Ring','ring'],['Little','Pinky','pinky'],['Thumb','Thumb','thumb']];
-async function buildArms(source){const r=await load('arms');if(source!==src)return;const list=[],sides=[];
-  for(const S of['L','R']){const g=(n)=>find(source,new RegExp('^'+n+'\\.?'+S+'_\\d')),end=n=>find(source,new RegExp('^'+n+'\\.?'+S+'_end')),t=n=>T(r,S+'_'+n);
-    const tp=[t('Index1'),t('Little1')],sp=[g('Index_0'),g('Pinky_0')];
-    link(list,t('UpperArm'),t('LowerArm'),g('UpperArm'),g('LowerArm'),tp,sp);link(list,t('LowerArm'),t('Hand'),g('LowerArm'),g('Hand'),tp,sp);link(list,t('Hand'),t('Middle1'),g('Hand'),g('Middle_0'),tp,sp);
-    for(const[a,b]of FINGERS){const c=[g(b+'_0'),g(b+'_1'),g(b+'_2'),end(b+'_2')];for(let i=0;i<3;i++)link(list,t(a+(i+1)),i<2?t(a+(i+2)):null,c[i],c[i+1],tp,sp)}
-    sides.push({t:t('UpperArm'),tl:t('LowerArm'),th:t('Hand'),s:g('UpperArm'),sl:g('LowerArm'),sh:g('Hand')})}
-  const len=(a,b,c)=>pos(a).distanceTo(pos(b))+pos(b).distanceTo(pos(c)),a=sides[0];
-  arms={r,list,sides,len:len(a.t,a.tl,a.th),srcLen:()=>len(a.s,a.sl,a.sh)};source.parent.add(r)}
-async function buildBody(){body=0;const r=await load('body'),list=[],s=n=>find(model,new RegExp('^'+n+'$')),t=n=>T(r,n);
-  model.updateMatrixWorld(true);
-  const tS=[t('L_UpperArm'),t('R_UpperArm')],sS=[s('upperarm_l'),s('upperarm_r')],tH=[t('L_UpperLeg'),t('R_UpperLeg')],sH=[s('thigh_l'),s('thigh_r')];
-  link(list,t('C_Hips'),t('C_Spine'),s('pelvis'),s('spine_01'),tH,sH);
-  for(const[a,ac,b,bc]of[['C_Spine','C_Chest','spine_01','spine_02'],['C_Chest','C_UpperChest','spine_02','spine_03'],['C_UpperChest','C_Neck','spine_03','neck_01'],['C_Neck','C_Head','neck_01','Head']])link(list,t(a),t(ac),s(b),s(bc),tS,sS);
-  for(const[S,l]of[['L','l'],['R','r']]){const tp=[t(S+'_Index1'),t(S+'_Little1')],sp=[s('index_01_'+l),s('pinky_01_'+l)];
-    link(list,t(S+'_UpperArm'),t(S+'_LowerArm'),s('upperarm_'+l),s('lowerarm_'+l),tp,sp);link(list,t(S+'_LowerArm'),t(S+'_Hand'),s('lowerarm_'+l),s('hand_'+l),tp,sp);link(list,t(S+'_Hand'),t(S+'_Middle1'),s('hand_'+l),s('middle_01_'+l),tp,sp);
-    for(const[a,,b]of FINGERS)for(let i=1;i<4;i++)link(list,t(S+'_'+a+i),i<3?t(S+'_'+a+(i+1)):null,s(b+'_0'+i+'_'+l),s(b+(i<3?'_0'+(i+1):'_04_leaf')+'_'+l),tp,sp);
-    link(list,t(S+'_UpperLeg'),t(S+'_LowerLeg'),s('thigh_'+l),s('calf_'+l),tH,sH);link(list,t(S+'_LowerLeg'),t(S+'_Foot'),s('calf_'+l),s('foot_'+l),tH,sH);link(list,t(S+'_Foot'),t(S+'_ToeBase'),s('foot_'+l),s('ball_'+l),tH,sH)}
-  const hips=t('C_Hips'),head=t('C_Head'),sp=s('pelvis'),sh=s('Head');
-  body={r,list,hips,sp,k:pos(sp).distanceTo(pos(sh))/pos(hips).distanceTo(pos(head))}}
-// hide or restore Royal's meshes (the held gun, under the hand bone, always stays)
-function royal(show){if(!show){model.traverse(o=>{if(!o.isMesh||!o.visible)return;for(let p=o;p&&p!==model;p=p.parent)if(/^hand_/.test(p.name))return;o.visible=false;hidden.push(o)})}else{hidden.forEach(o=>o.visible=true);hidden=[]}}
+const V3=THREE.Vector3,M4=THREE.Matrix4;
+function rebind(ref,vrm,fps){
+  const sk=ref.skeleton,bind=sk.boneInverses.map((m,i)=>fps&&sk.bones[i].userData.rest?sk.bones[i].userData.rest.clone():m.clone().invert()),skel=fps?new THREE.Skeleton(sk.bones,bind.map(m=>m.clone().invert())):sk,idx=re=>sk.bones.findIndex(b=>re.test(b.name)),tp=i=>new V3().setFromMatrixPosition(bind[i]);
+  const rows=[],add=(v,vc,t,tc,side)=>rows.push({v,vc,t,tc,side});
+  for(const S of['L','R']){const l=S.toLowerCase();
+    const g=fps?n=>new RegExp('^'+n+'\\.?'+S+'_\\d'):null;
+    const arm=fps?[g('UpperArm'),g('LowerArm'),g('Hand'),g('Middle_0')]:['upperarm_','lowerarm_','hand_','middle_01_'].map(n=>new RegExp('^'+n+l+'$'));
+    const across=fps?[g('Index_0'),g('Pinky_0')]:[new RegExp('^index_01_'+l+'$'),new RegExp('^pinky_01_'+l+'$')];
+    const side={v:[S+'_Index1',S+'_Little1'],t:across};
+    add(S+'_UpperArm',S+'_LowerArm',arm[0],arm[1],side);add(S+'_LowerArm',S+'_Hand',arm[1],arm[2],side);add(S+'_Hand',S+'_Middle1',arm[2],arm[3],side);
+    for(const[a,b,c]of FINGERS)for(let i=1;i<4;i++){const n=k=>fps?(k<3?g(b+'_'+k):new RegExp('^'+b+'_2\\.?'+S+'_end')):new RegExp('^'+c+(k<3?'_0'+(k+1):'_04_leaf')+'_'+l+'$');
+      add(S+'_'+a+i,i<3?S+'_'+a+(i+1):null,n(i-1),n(i),side)}}
+  if(!fps){const sh={v:['L_UpperArm','R_UpperArm'],t:[/^upperarm_l$/,/^upperarm_r$/]},hp={v:['L_UpperLeg','R_UpperLeg'],t:[/^thigh_l$/,/^thigh_r$/]};
+    for(const[v,vc,t,tc,s]of[['C_Hips','C_Spine','pelvis','spine_01',hp],['C_Spine','C_Chest','spine_01','spine_02',sh],['C_Chest','C_UpperChest','spine_02','spine_03',sh],['C_UpperChest','C_Neck','spine_03','neck_01',sh],['C_Neck','C_Head','neck_01','Head',sh]])add(v,vc,new RegExp('^'+t+'$'),new RegExp('^'+tc+'$'),s);
+    for(const[S,l]of[['L','l'],['R','r']]){const r=n=>new RegExp('^'+n+'_'+l+'$');add(S+'_UpperLeg',S+'_LowerLeg',r('thigh'),r('calf'),hp);add(S+'_LowerLeg',S+'_Foot',r('calf'),r('foot'),hp);add(S+'_Foot',S+'_ToeBase',r('foot'),r('ball'),hp)}}
+  const node=n=>{let f;vrm.traverse(o=>{if(!f&&new RegExp('^J_(Bip|Adj)_'+n+'$').test(o.name))f=o});return f},vp=n=>node(n).getWorldPosition(new V3());
+  const basis=(d,s)=>{const x=d.clone().normalize(),y=s.clone().addScaledVector(x,-s.dot(x)).normalize();return new M4().makeBasis(x,y,x.clone().cross(y))};
+  const len=(f,a,b,c)=>f(a).distanceTo(f(b))+f(b).distanceTo(f(c));
+  const k=fps?len(tp,idx(/^UpperArm\.?R_\d/),idx(/^LowerArm\.?R_\d/),idx(/^Hand\.?R_\d/))/len(vp,'R_UpperArm','R_LowerArm','R_Hand'):tp(idx(/^pelvis$/)).distanceTo(tp(idx(/^Head$/)))/vp('C_Hips').distanceTo(vp('C_Head'));
+  const map=new Map();
+  for(const r of rows){const t=idx(r.t),tc=idx(r.tc),a=idx(r.side.t[0]),b=idx(r.side.t[1]),v=node(r.v);if(t<0||tc<0||a<0||b<0||!v)continue;
+    const vd=r.vc?vp(r.vc).sub(vp(r.v)):vp(r.v).sub(v.parent.getWorldPosition(new V3())),td=tp(tc).sub(tp(t));
+    const stretch=r.vc?td.length()/vd.length():k,from=basis(vd,vp(r.side.v[0]).sub(vp(r.side.v[1]))),to=basis(td,tp(a).sub(tp(b)));
+    const R=new M4().multiplyMatrices(to,from.clone().transpose()),D=new M4().makeTranslation(...tp(t).toArray()).multiply(to).multiply(new M4().makeScale(stretch,k,k)).multiply(from.transpose()).multiply(new M4().makeTranslation(...vp(r.v).negate().toArray()));
+    map.set(v,{D,t,R})}
+  // the head, hair, face and skirt bones ride along with their nearest mapped parent
+  const head=node('C_Head'),neck=map.get(node('C_Neck'));
+  if(!fps&&head&&neck){const t=idx(/^Head$/);map.set(head,{t,D:new M4().makeTranslation(...tp(t).toArray()).multiply(neck.R).multiply(new M4().makeScale(k,k,k)).multiply(new M4().makeTranslation(...vp('C_Head').negate().toArray()))})}
+  const find=b=>{for(;b;b=b.parent)if(map.has(b))return map.get(b);return map.values().next().value};
+  const out=[];
+  vrm.traverse(o=>{if(!o.isSkinnedMesh)return;const g=o.geometry.clone(),P=g.attributes.position,J=g.attributes.skinIndex,W=g.attributes.skinWeight,m=o.skeleton.bones.map(find);
+    const ji=new Uint16Array(P.count*4),p=new V3(),q=new V3(),sum=new V3();
+    for(let i=0;i<P.count;i++){p.fromBufferAttribute(P,i).applyMatrix4(o.matrixWorld);sum.set(0,0,0);let tot=0;
+      for(let c=0;c<4;c++){const w=W.array[i*4+c];if(!w)continue;const e=m[J.array[i*4+c]];sum.addScaledVector(q.copy(p).applyMatrix4(e.D),w);tot+=w;ji[i*4+c]=e.t}
+      P.setXYZ(i,sum.x/tot,sum.y/tot,sum.z/tot)}
+    g.setAttribute('skinIndex',new THREE.BufferAttribute(ji,4));g.computeVertexNormals();
+    // solid, not see-through: no blending, only cut out fully clear texels (hair, lashes)
+    const mt=[].concat(o.material)[0].clone(),cut=!fps&&(mt.transparent||mt.alphaTest>0);mt.transparent=false;mt.opacity=1;mt.depthWrite=true;mt.alphaTest=cut?.5:0;mt.side=THREE.DoubleSide;mt.skinning=true;if(fps)mt.clippingPlanes=[].concat(ref.material)[0].clippingPlanes;
+    const n=new THREE.SkinnedMesh(g,mt);n.frustumCulled=false;n.bind(skel,new M4());out.push(n)});
+  return out}
+let armSet=null,bodySet=null;
+function make(refs,key,fps){const s={meshes:[],refs};load(key).then(v=>{for(const n of rebind(refs[0],v,fps)){refs[0].parent.add(n);s.meshes.push(n)}}).catch(e=>console.error('Aray',e));return s}
+function show(set){const ready=set.meshes.length>0;for(const m of set.meshes)m.visible=on;for(const m of set.refs)m.visible=!(on&&ready)}
 function frame(third){try{
-  if(src)src.traverse(o=>{if(o.isMesh&&o.material.name=='royal_arms')o.visible=!(on&&arms)});
-  if(arms){arms.r.visible=on;if(on){src.updateWorldMatrix(true,true);const p=arms.r.parent;arms.r.scale.setScalar(arms.srcLen()/arms.len/p.getWorldScale(new THREE.Vector3()).x);arms.r.updateMatrixWorld(true);
-    for(const a of arms.sides){a.t.position.copy(a.t.parent.worldToLocal(pos(a.s)));a.t.updateMatrixWorld(true)}apply(arms.list);if((window.dbg=(window.dbg||0)+1)<4||dbg%60==0)console.log('Aray dbg',dbg,arms.r.scale.x,arms.len,arms.srcLen(),arms.list.length,JSON.stringify(arms.sides.map(a=>[pos(a.s),pos(a.th),pos(a.sh)].map(v=>v.toArray().map(x=>+x.toFixed(3))))))}}
-  if(on&&body===undefined&&typeof model!='undefined'&&model&&third)buildBody().catch(console.error);
-  if(body){const show=on&&third&&model.visible;body.r.visible=show;if(typeof model!='undefined')royal(!on);
-    if(show){if(body.r.parent!==model.parent)model.parent.add(body.r);model.updateMatrixWorld(true);body.r.scale.setScalar(body.k);body.r.updateMatrixWorld(true);
-      body.hips.position.copy(body.hips.parent.worldToLocal(pos(body.sp)));body.hips.updateMatrixWorld(true);apply(body.list)}}
-}catch(e){console.error('Aray',e);on=false;royal(true)}}
+  if(src){if(!armSet){const r=[];src.traverse(o=>{if(o.isSkinnedMesh&&o.material.name=='royal_arms')r.push(o)});if(r.length&&on)armSet=make(r,'arms',true)}if(armSet)show(armSet)}
+  if(typeof model!='undefined'&&model){
+    if(!bodySet&&on&&third){const r=[];model.traverse(o=>{if(o.isSkinnedMesh&&o.visible)r.push(o)});if(r.length)bodySet=make(r,'body',false)}
+    if(bodySet){show(bodySet);model.traverse(o=>{if(o.isMesh&&!o.isSkinnedMesh){let p=o.parent,hand=false,onHead=false;for(;p&&p!==model;p=p.parent){if(/^hand_/.test(p.name))hand=true;if(p.name=='Head')onHead=true}if(onHead&&!hand)o.visible=!on}})}}
+}catch(e){console.error('Aray',e)}}
 const set=v=>{on=v;try{localStorage.setItem('op',v?'aray':'royal')}catch(_){}sync()};
 const text=(el,v)=>{if(el&&el.textContent!==v)el.textContent=v};
 // adds Aray to the lobby's Operators screen (inside its frame) and keeps the labels current
@@ -68,4 +84,4 @@ function sync(){pause();for(const f of document.querySelectorAll('iframe')){try{
   for(const row of d.querySelectorAll('.info p'))if(row.firstChild&&row.firstChild.textContent=='Name')text(row.querySelector('b'),on?'Aray':'Royal')
 }catch(e){console.error('Aray list',e)}}}
 setInterval(sync,300);
-return{frame,arms(source){src=source;arms=null;buildArms(source).catch(console.error)}}})();
+return{frame,rebind,load,arms(source){src=source;armSet=null;source.updateWorldMatrix(true,true);source.traverse(o=>{if(o.isBone)o.userData.rest=o.matrixWorld.clone()})}}})();

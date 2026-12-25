@@ -50,14 +50,14 @@ addEventListener('pointerup',up);addEventListener('pointercancel',up);addEventLi
 // collision: three spheres up a capsule against every map triangle (map is tiny)
 function collide(){
   const r=.35;let hit=false;
-  for(const h of[r,height/2,height-r])for(const t of tris){
+  for(const h of[r,height/2,height-r])for(const t of MAP.on?MAP.near(P):tris){
     c.set(P.x,P.y+h,P.z);t.tri.closestPointToPoint(c,q);n.subVectors(c,q);const d=n.length();
     if(d>=r||d<1e-6)continue;n.divideScalar(d);
     if(n.y>.65&&h==r){P.y+=(r-d)/n.y;hit=true;if(vel.y<0)vel.y=0}
     else{P.addScaledVector(n,r-d);const v=vel.dot(n);if(v<0)vel.addScaledVector(n,-v)}}
   for(const d of dummies){if(d.hp<=0)continue;const x=P.x-d.x,z=P.z-d.z,l=Math.hypot(x,z);if(l<.7&&l>0&&P.y<d.y+1.8){P.x=d.x+x/l*.7;P.z=d.z+z/l*.7}}
   return hit}
-function headBlocked(){for(const h of[1.1,1.45]){c.set(P.x,P.y+h,P.z);for(const t of tris){t.tri.closestPointToPoint(c,q);if(q.distanceTo(c)<.33)return true}}return false}
+function headBlocked(){for(const h of[1.1,1.45]){c.set(P.x,P.y+h,P.z);for(const t of MAP.on?MAP.near(P):tris){t.tri.closestPointToPoint(c,q);if(q.distanceTo(c)<.33)return true}}return false}
 
 function step(dt){
   let ix=(keys.KeyD?1:0)-(keys.KeyA?1:0)+stick.x,iy=(keys.KeyW?1:0)-(keys.KeyS?1:0)+stick.y;
@@ -90,7 +90,7 @@ function step(dt){
   air=grounded?0:air+dt;landT-=dt;
   const e=slide>0?.72:crouch?1.08:1.65;const h=Math.min(dt,.02);eyeV+=((e-eye)*625-eyeV*50)*h;eye+=eyeV*h;
   dipV+=(-dip*500-dipV*42)*h;dip+=dipV*h;
-  if(P.y<-10){P.set(-4,1.05,4);vel.set(0,0,0)}}
+  if(P.y<-10){P.set(...MAP.spawn);vel.set(0,0,0)}}
 
 // animation
 let model,mixer,head=[],A={},legYaw=0;const tq=new T.Quaternion();
@@ -158,17 +158,18 @@ function frame(t){
 const L=new T.GLTFLoader(),load=s=>new Promise((ok,no)=>L.parse(Uint8Array.from(atob(s),x=>x.charCodeAt(0)).buffer,'',ok,no));
 const lam=(m,col)=>new T.MeshLambertMaterial({map:m&&m.map||null,color:col!==undefined?col:m.color,side:T.DoubleSide,skinning:false});
 (async()=>{
-  const[map,man,chr]=await Promise.all([load(D.map),load(D.man),load(D.chr)]);
+  const[map,man,chr]=await Promise.all([(MAP.on?MAP.load():load(D.map)),load(D.man),load(D.chr)]);
   scene.add(map.scene);map.scene.updateMatrixWorld(true);
-  map.scene.traverse(o=>{if(!o.isMesh)return;o.material=lam(o.material);mapMeshes.push(o);
+  map.scene.traverse(o=>{if(!o.isMesh)return;o.material=lam(o.material);mapMeshes.push(o);if(MAP.on){o.material.vertexColors=!!o.geometry.attributes.color;return}
     const p=o.geometry.attributes.position,ix=o.geometry.index,len=ix?ix.count:p.count;
     for(let i=0;i<len;i+=3){const v=[0,1,2].map(j=>V(0,0,0).fromBufferAttribute(p,ix?ix.getX(i+j):i+j).applyMatrix4(o.matrixWorld));tris.push({tri:new T.Triangle(...v)})}});
+  if(MAP.on){MAP.ready(mapMeshes);P.set(...MAP.spawn)}
   man.scene.traverse(o=>{if(o.isMesh)o.material=lam(o.material,0xd9534f)});
   const box=new T.Box3().setFromObject(man.scene),k=1.82/(box.max.y-box.min.y),mid=box.getCenter(V(0,0,0));
   man.scene.position.set(-mid.x,-box.min.y,-mid.z);
-  for(const[x,z]of[[-12,14],[-24,20],[-38,26],[-20,38],[-10,28]]){
+  for(const[x,z]of(MAP.on?MAP.spots.slice(1).map(s=>[s[0],s[2]]):[[-12,14],[-24,20],[-38,26],[-20,38],[-10,28]])){
     const g=new T.Group(),m=man.scene.clone();g.add(m);g.scale.setScalar(k);
-    ray.set(V(x,9,z),V(0,-1,0));const h=ray.intersectObjects(mapMeshes)[0];const y=h?h.point.y:1;
+    ray.set(V(x,MAP.on?MAP.spawn[1]+2:9,z),V(0,-1,0));const h=ray.intersectObjects(mapMeshes)[0];const y=h?h.point.y:1;
     g.position.set(x,y,z);g.rotation.y=Math.atan2(-4-x,4-z);scene.add(g);g.rotation.order='YXZ';dummies.push(Object.assign(V(x,y,z),{g,hp:100,down:0}))}
   model=chr.scene;scene.add(model);
   model.traverse(o=>{if(o.isSkinnedMesh){o.frustumCulled=false;o.material=new T.MeshLambertMaterial({color:o.name.includes('1')?0x2b3440:0x8c97a5,skinning:true})}
@@ -198,7 +199,7 @@ const noise=(()=>{const c=document.createElement('canvas');c.width=c.height=256;
 const Q=()=>{const q={...P[name]},c=SET.C,o=(v,on,off,cur)=>v=='On'?on:v=='Off'?off:cur;q.sh=o(c.shadows,q.sh||1024,0,q.sh);q.ao=o(c.reflect&&c.ao,q.ao||8,0,q.ao);q.hi=o(c.reflect,1,0,q.hi);return q};
 function heights(){const N=256,box=new T.Box3();for(const m of mapMeshes)box.expandByObject(m);
   const x0=box.min.x,z0=box.min.z,w=box.max.x-x0,d=box.max.z-z0,y0=box.min.y,hh=box.max.y-y0||1,H=new Float32Array(N*N).fill(y0),n=V(0,0,0),b=V(0,0,0),p=V(0,0,0);
-  for(const{tri}of tris){tri.getNormal(n);if(Math.abs(n.y)<.5)continue;const q=[tri.a,tri.b,tri.c],xs=q.map(v=>(v.x-x0)/w*N),zs=q.map(v=>(v.z-z0)/d*N);
+  for(const{tri}of MAP.on?MAP.all():tris){tri.getNormal(n);if(Math.abs(n.y)<.5)continue;const q=[tri.a,tri.b,tri.c],xs=q.map(v=>(v.x-x0)/w*N),zs=q.map(v=>(v.z-z0)/d*N);
     for(let j=Math.max(0,Math.floor(Math.min(...zs)));j<=Math.min(N-1,Math.max(...zs));j++)for(let i=Math.max(0,Math.floor(Math.min(...xs)));i<=Math.min(N-1,Math.max(...xs));i++){
       p.set(x0+(i+.5)/N*w,tri.a.y,z0+(j+.5)/N*d);p.y=tri.a.y-(n.x*(p.x-tri.a.x)+n.z*(p.z-tri.a.z))/n.y;tri.getBarycoord(p,b);if(b.x>=-.01&&b.y>=-.01&&b.z>=-.01)H[j*N+i]=Math.max(H[j*N+i],p.y)}}
   const px=new Uint8Array(N*N*4);H.forEach((h,i)=>{px[i*4]=(h-y0)/hh*255;px[i*4+3]=255});
