@@ -1,7 +1,7 @@
 // Lethal: retrievable throwing knife. Spawn with 1, carry up to 2, one hit kills.
 window.KNIFE=(()=>{
 const TIP=-1; // set to 1 if the knife flies handle first
-let held=1,t=-1,spare=true,view,proto,noteT=0;const knives=[],MAX=2;
+let down=false,wait=0,held=1,t=-1,spare=true,view,proto,noteT=0;const knives=[],MAX=2;
 const hud=document.createElement('div'),note=document.createElement('div');
 for(const[e,b]of[[hud,'84px'],[note,'45%']]){e.style.cssText='position:fixed;pointer-events:none;color:#fff;font:600 14px Saira,sans-serif;text-shadow:0 1px 3px #000;bottom:'+b+';'+(e==hud?'right:14px':'left:0;right:0;text-align:center');document.body.appendChild(e)}
 const show=()=>hud.textContent='LETHAL · KNIFE ×'+held,say=m=>{note.textContent=m;noteT=1.2};show();
@@ -16,7 +16,7 @@ function make(pos,vel){const g=new THREE.Group(),m=proto.clone(),
   glow=new THREE.Mesh(new THREE.RingGeometry(.3,.38,32),new THREE.MeshBasicMaterial({color:0xffb02e,transparent:true,opacity:.85,side:THREE.DoubleSide,depthWrite:false}));
   glow.rotation.x=-Math.PI/2;glow.visible=false;m.scale.multiplyScalar(1.9);g.add(m,glow);g.position.copy(pos);scene.add(g);const k={g,m,glow,vel,spin:0,killed:false};knives.push(k);if(!vel)rest(k,pos);return k}
 function rest(k,p){k.vel=null;k.g.position.set(p.x,p.y+.03,p.z);k.g.rotation.set(0,Math.random()*6.28,0);k.m.quaternion.identity();k.glow.visible=true}
-function use(){if(t>=0||held<=0||!proto||STIM.busy||window.UI&&UI.mode!='game')return;held--;t=0;show()}
+function use(){if(t>=0||held<=0||!proto||STIM.busy||window.UI&&UI.mode!='game')return;held--;t=0;wait=0;show()}
 function launch(){const d=cam.getWorldDirection(new THREE.Vector3()),k=make(cam.position.clone().addScaledVector(d,.6),d.clone().multiplyScalar(30));k.g.quaternion.setFromUnitVectors(X(),d)}
 const hitMap=(from,dir,far)=>{ray.set(from,dir);ray.near=0;ray.far=far;return ray.intersectObjects(mapMeshes)[0]};
 function fly(k,dt){const a=k.g.position.clone();k.vel.y-=14*dt;const step=k.vel.clone().multiplyScalar(dt),len=step.length();if(len<1e-5)return;const dir=step.clone().divideScalar(len),wall=hitMap(a,dir,len+.04);
@@ -30,29 +30,25 @@ function fly(k,dt){const a=k.g.position.clone();k.vel.y-=14*dt;const step=k.vel.
 function drop(k){scene.remove(k.g);knives.splice(knives.indexOf(k),1)}
 function tick(dt){if((noteT-=dt)<=0)note.textContent='';
   if(spare&&proto&&mapMeshes.length){const h=hitMap(V([P.x+2.5,P.y+1.5,P.z]),V([0,-1,0]),8);spare=false;make(h?h.point:V([P.x+1,P.y,P.z]),null)}
-  if(t>=0){const was=t;t+=dt;if(was<.36&&t>=.36)launch();if(t>DUR)t=-1}
+  if(t>=0){if(down&&t>=READY&&t<READY+dt)wait+=dt;else{const was=t;t+=dt;if(was<REL&&t>=REL)launch();if(t>DUR)t=-1}}
   for(const k of[...knives]){if(k.vel){fly(k,dt);if(k.g.position.y<-20)drop(k)}
     else{const p=k.g.position;k.glow.material.opacity=.6+.3*Math.sin(performance.now()*.006);
       if(held<MAX&&Math.hypot(P.x-p.x,P.z-p.z)<1.4&&Math.abs(p.y-P.y)<1.6){held++;show();say('+1 Throwing Knife');drop(k)}}}}
-// right-hand throw, gun drops out of view, left arm clears the screen
-const DUR=1,UPK=[.1,1,-.2],KEYS=[[0,null,UPK],[.14,[.15,-.03,-.36],UPK],[.27,[.17,.03,-.29],[0,.7,.7]],[.37,[.06,-.05,-.48],[0,.15,-1]],[.5,[-.03,-.2,-.42],[-.2,-.5,-1]],[.7,[.1,-.4,-.3],UPK],[DUR,null,UPK]];
-const smooth=u=>u*u*(3-2*u),clamp=u=>Math.max(0,Math.min(1,u));
-function pose(vs,root,arms){const T=THREE,R=arms.find(a=>a.side>0),L=arms.find(a=>a.side<0);if(!R||!L||!proto)return null;
+// right-hand throw: the left hand stays on the lowered weapon
+const DUR=.85,REL=.45,READY=.35,U=[-.1,1,-.2],KEYS=[[0,null,U,0],[.1,[.18,-.2,-.34],U,.85],[.17,[.25,-.36,-.3],U,.4],[.25,[.18,-.13,-.33],U,0],[.35,[.165,-.045,-.31],[0,.85,.5],0],[.4,[.18,0,-.28],[0,.55,.85],0],[.45,[.075,-.04,-.45],[0,.3,-1],.1],[.55,[-.01,-.18,-.4],[-.2,-.5,-1],.8],[.66,[.15,-.22,-.35],U,.6],[.75,null,U,.2],[DUR,null,U,0]];
+function pose(vs,root,arms){const R=arms.find(a=>a.side>0),{ramp,wp,hand3,grip}=STIM.anim;if(!R||!proto)return null;
   if(!view){view=proto.clone();view.scale.multiplyScalar(1.15);vs.add(view)}
-  const gunW=smooth(clamp(t/.1))*smooth(clamp((DUR-t)/.28));root.position.y-=.2*(t>.72?gunW:0);vs.updateMatrixWorld(true);
-  let i=1;while(i<KEYS.length-1&&t>KEYS[i][0])i++;const a=KEYS[i-1],b=KEYS[i],u=smooth(clamp((t-a[0])/(b[0]-a[0])));
-  const H=R.tip.getWorldPosition(new T.Vector3()),target=(a[1]?V(a[1]):H.clone()).lerp(b[1]?V(b[1]):H,u),w=a[1]&&b[1]?1:a[1]?1-u:u,dir=V(a[2]).lerp(V(b[2]),u).normalize();
-  const left=L.tip.getWorldPosition(new T.Vector3()),lr=STIM.reach(vs,L,left.lerp(V([-.24,-.4,-.3]),gunW),V([1,0,0]),0);
-  const r=STIM.reach(vs,R,target,dir,w);if(!r||!lr)return null;
-  view.visible=t>.08&&t<.36;view.position.copy(r.hand.getWorldPosition(new T.Vector3())).lerp(r.mid.getWorldPosition(new T.Vector3()),.9).addScaledVector(dir,.1);view.quaternion.setFromUnitVectors(X(),dir);
-  return[...lr.undo,...r.undo]}
-let hidden=false;
+  const down=ramp(t,0,.12)*(1-ramp(t,.55,.83));root.position.x-=.03*down;root.position.y-=.085*down;root.rotation.z+=.17*down;root.rotation.x-=.06*down;vs.updateMatrixWorld(true);
+  const s=ramp(wait,0,.15),sway=new THREE.Vector3(Math.sin(wait*2.3)*.004*s,Math.sin(wait*3.7)*.003*s,0);
+  const r=hand3(vs,R,KEYS,t,wp(R.tip),sway);if(!r)return null;
+  view.visible=t>.17&&t<REL;if(view.visible)grip(view,r,R,new THREE.Vector3(...(t<.38?[0,1,.2]:[0,.2,-1])),.09);
+  return r.undo}
 const st=STIM.tick,sp=STIM.pose,sr=STIM.reset;
 STIM.tick=dt=>{st(dt);tick(dt)};
-STIM.pose=(vs,root,arms)=>{if(view)view.visible=false;const hide=t>.08&&t<.72;
-  if(hide!=hidden){hidden=hide;root.traverse(o=>{if(o.isMesh&&o.userData.slot)o.visible=!hide})}
-  const base=sp(vs,root,arms);return t>=0?pose(vs,root,arms):base};
-STIM.reset=()=>{sr();held=1;t=-1;spare=true;for(const k of[...knives])drop(k);show()};
-addEventListener('keydown',e=>{if(!e.repeat&&window.SET&&SET.code(e)=='KeyE')use()});
-addEventListener('pointerdown',e=>{if(e.target.id=='knife')use()});
+STIM.pose=(vs,root,arms)=>{if(view)view.visible=false;const base=sp(vs,root,arms);return t>=0?pose(vs,root,arms):base};
+STIM.reset=()=>{sr();held=1;t=-1;spare=true;down=false;for(const k of[...knives])drop(k);show()};
+addEventListener('keydown',e=>{if(!e.repeat&&window.SET&&SET.code(e)=='KeyE'){down=true;use()}});
+addEventListener('keyup',e=>{if(window.SET&&e.code==SET.C.keys.knife)down=false});
+addEventListener('pointerdown',e=>{if(e.target.id=='knife'){down=true;use()}});
+for(const n of['pointerup','pointercancel','blur'])addEventListener(n,e=>{if(n=='blur'||e.target.id=='knife')down=false});
 return{use,get busy(){return t>=0}}})();
