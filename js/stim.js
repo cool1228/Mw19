@@ -78,8 +78,8 @@ new THREE.GLTFLoader().load('js/stim.glb',g=>{const T=THREE,m=g.scene;m.updateMa
   const shift=new T.Group(),turn=new T.Group();shift.position.copy(mid).negate();shift.add(m);turn.add(shift);turn.quaternion.setFromUnitVectors(dir,new T.Vector3(1,0,0));
   model=new T.Group();model.add(turn);model.scale.setScalar(.165/len)},undefined,e=>console.warn('stim model missing',e));
 let ac;const CUES=[[.16,'bandpass',900,.14,.25],[.52,'highpass',3500,.03,.7],[.85,'lowpass',500,.09,1],[.87,'highpass',5000,.35,.35],[1.7,'bandpass',600,.3,.18]];
-function cue([,type,freq,dur,vol]){try{ac=ac||new AudioContext();ac.resume();const b=ac.createBuffer(1,ac.sampleRate*dur,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.min(1,i/200)*Math.pow(1-i/d.length,2);
-  const n=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();n.buffer=b;f.type=type;f.frequency.value=freq;g.gain.value=vol*(window.SET?SET.C.vMaster*SET.C.vWeapon:.5);n.connect(f);f.connect(g);g.connect(ac.destination);n.start()}catch(_){}}
+function cue([,type,freq,dur,vol]){try{ac=window.SFX&&SFX.ctx();if(!ac)return;const b=ac.createBuffer(1,ac.sampleRate*dur,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.min(1,i/200)*Math.pow(1-i/d.length,2);
+  const n=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();n.buffer=b;f.type=type;f.frequency.value=freq;g.gain.value=vol*2*(window.SET?SET.C.vMaster*SET.C.vWeapon:.5);n.connect(f);f.connect(g);g.connect(ac.destination);n.start()}catch(_){}}
 function grip(item,r,A,dir,out){const h=wp(r.hand),m=wp(r.mid),axis=wp(r.pky).sub(wp(r.idx)).normalize(),palm=axis.clone().cross(m.clone().sub(h)).normalize().multiplyScalar(-A.side);
   if(dir.y<0)axis.negate();item.position.copy(h).lerp(m,.8).addScaledVector(palm,.028).addScaledVector(axis,out);item.quaternion.setFromUnitVectors(new THREE.Vector3(1,0,0),axis);return axis}
 function cancel(){if(act.busy&&!used){charges++;hud()}act.stop();if(item)item.visible=false}

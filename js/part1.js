@@ -82,7 +82,7 @@ function ambience(){if(!X)return;let want=inside&&bank.amb_in?'amb_in':'amb_out'
 // called every frame during play
 function step(x,z,on){if(!X)return;listen();const now=performance.now();
   if(now-checkT>400){checkT=now;const r=new T.Raycaster(V(x,P.y+1.7,z),V(0,1,0),0,9);inside=r.intersectObjects(mapMeshes).length>0;ambience()}
-  if(wasG&&!grounded&&vel.y>2)play('jump',{bus:'steps'});if(!wasG&&grounded&&vy<-4)play('land',{bus:'steps',gain:Math.min(1,-vy/10),verb:1});
+  if(wasG&&!grounded&&vel.y>2)play('land',{bus:'steps',gain:.22});if(!wasG&&grounded&&vy<-4)play('land',{bus:'steps',gain:Math.min(1,-vy/10),verb:1});
   const sl=slide>0;if(sl&&!wasS)slideSrc=play('slide',{bus:'steps',verb:1});if(!sl&&wasS&&slideSrc){try{slideSrc.stop(X.currentTime+.1)}catch(_){}slideSrc=null}
   wasG=grounded;wasS=sl;vy=vel.y;const d=Math.hypot(x-lx,z-lz);lx=x;lz=z;if(!on||d>2)return;const run=Math.hypot(vel.x,vel.z)>7.5;stepD+=d;
   const foot=typeof phase=='number'?Math.floor(phase*2+.25)%2:null;const hitGround=foot==null?stepD>(run?2.6:1.9):foot!==lastFoot&&stepD>.5;lastFoot=foot;if(hitGround){stepD=0;play(run?'sprint':'walk',{bus:'steps',gain:run?.9:.6,verb:1})}}
@@ -97,7 +97,7 @@ function open(){start();if(!panel){panel=document.createElement('div');panel.id=
     panel.addEventListener('change',e=>{const s=e.target.dataset.s;if(s)add(s,[...e.target.files])});for(const ev of['pointerdown','pointerup','mousedown'])panel.addEventListener(ev,e=>e.stopPropagation())}panel.hidden=false;draw()}
 for(const e of['pointerdown','touchend','click','keydown'])addEventListener(e,start,true);
 document.addEventListener('visibilitychange',()=>{if(X)document.hidden?X.suspend():X.resume()});
-return{vol,start,step,ui,panel:open,menu(on){inMenu=on;ambience()},
+return{ctx:()=>{start();return X},vol,start,step,ui,panel:open,menu(on){inMenu=on;ambience()},
   shot(){play(inside?'shot_in':'shot_out',{gain:.8})},
   reload(){play('mag_out',{peak:.72});play('mag_in',{peak:1.95});play('bolt',{peak:2.2})},inspect(){play('inspect')},
   impact(at,flesh){let k='hit_body';if(!flesh){const h=new T.Raycaster(cam.position,at.clone().sub(cam.position).normalize()).intersectObjects(mapMeshes)[0];k=h&&at.y>.15&&/orange/i.test(h.object.name)?'hit_wood':'hit_world'}play(k,{at,gain:flesh?1:.6})},

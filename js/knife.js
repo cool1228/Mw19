@@ -22,6 +22,8 @@ let thrown=false;const{Action,ramp,wp,armPose,grip,inGame}=STIM.anim,act=Action(
 const amped=()=>api.amped||!!(window.PERKS&&PERKS.amped);
 function use(){if(act.busy||held<=0||!proto||STIM.busy||!inGame())return;held--;thrown=false;down=false;act.start();show()}
 function refund(){if(!thrown){held++;thrown=true;show()}}
+function whoosh(){try{const X=window.SFX&&SFX.ctx();if(!X)return;const n=X.sampleRate*.32|0,b=X.createBuffer(1,n,X.sampleRate),a=b.getChannelData(0);for(let i=0;i<n;i++)a[i]=(Math.random()*2-1)*Math.sin(Math.PI*i/n);
+  const s=X.createBufferSource(),f=X.createBiquadFilter(),g=X.createGain(),t=X.currentTime;s.buffer=b;f.type='bandpass';f.Q.value=2.5;f.frequency.setValueAtTime(700,t);f.frequency.exponentialRampToValueAtTime(3200,t+.14);f.frequency.exponentialRampToValueAtTime(900,t+.32);g.gain.value=1.6;s.connect(f).connect(g).connect(X.destination);s.start()}catch(_){}}
 function cancel(){if(act.busy)refund();act.stop();down=false;if(view)view.visible=false}
 // weapon swap while holding the throw: keep the knife and go straight to recovery
 function swap(){if(!act.busy||thrown)return;if(down&&act.t>=HOLD-.001){refund();down=false;act.t=RECOVER}else cancel()}
@@ -41,7 +43,7 @@ function tick(dt){if((noteT-=dt)<=0)note.textContent='';
   if(act.busy){
     if(!inGame())cancel();
     else{const[,t]=act.step(dt*(amped()?1.3:1),DUR,down&&!thrown?HOLD:null);
-      if(!thrown&&t>=SPAWN){thrown=true;launch()}}}
+      if(!thrown&&t>=SPAWN){thrown=true;launch();whoosh()}}}
   for(const k of[...knives]){if(k.vel){fly(k,dt);if(k.g.position.y<-20)drop(k)}
     else{const p=k.g.position;k.glow.material.opacity=.6+.3*Math.sin(performance.now()*.006);
       if(held<MAX&&Math.hypot(P.x-p.x,P.z-p.z)<1.4&&Math.abs(p.y-P.y)<1.6){held++;show();say('+1 Throwing Knife');drop(k)}}}}

@@ -210,7 +210,7 @@ const noise=(()=>{const c=document.createElement('canvas');c.width=c.height=256;
   for(let i=0;i<d.data.length;i+=4){s=s*16807%2147483647;const v=190+s%66;d.data[i]=d.data[i+1]=d.data[i+2]=v;d.data[i+3]=255}g.putImageData(d,0,0);
   const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(3,3);return t})();
 // top-down height map of the arena, used for cheap ambient occlusion
-const Q=()=>{const q={...P[name]},c=SET.C,o=(v,on,off,cur)=>v=='On'?on:v=='Off'?off:cur;q.sh=o(c.shadows,q.sh||1024,0,q.sh);q.ao=o(c.reflect&&c.ao,q.ao||8,0,q.ao);q.hi=o(c.reflect,1,0,q.hi);return q};
+const Q=()=>{const q={...P[name]},c=SET.C;if(MAP.on&&(name=='Medium'||name=='Low')){q.pr*=.82;q.sh=0;q.ao=0;q.far=Math.min(q.far,300);q.fog=Math.max(q.fog,.008)}const o=(v,on,off,cur)=>v=='On'?on:v=='Off'?off:cur;q.sh=o(c.shadows,q.sh||1024,0,q.sh);q.ao=o(c.reflect&&c.ao,q.ao||8,0,q.ao);q.hi=o(c.reflect,1,0,q.hi);return q};
 function heights(){const N=MAP.on?512:256,box=new T.Box3();for(const m of mapMeshes)if(m!==sea)box.expandByObject(m); // the ocean would stretch the map over 1.1 km
   const x0=box.min.x,z0=box.min.z,w=box.max.x-x0,d=box.max.z-z0,y0=box.min.y,hh=box.max.y-y0||1,H=new Float32Array(N*N).fill(y0),n=V(0,0,0),b=V(0,0,0),p=V(0,0,0);
   for(const{tri}of MAP.on?MAP.all():tris){tri.getNormal(n);if(Math.abs(n.y)<.5)continue;const q=[tri.a,tri.b,tri.c],xs=q.map(v=>(v.x-x0)/w*N),zs=q.map(v=>(v.z-z0)/d*N);
