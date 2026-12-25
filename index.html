@@ -67,7 +67,7 @@ html body #pz{width:42px;height:42px;background:#131417c0;border:1px solid #ffff
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
 <script src="js/part1.js"></script>
 <script src="js/aray.js"></script><script src="js/part2.js"></script>
-<script src="js/part3.js"></script>
+<script src="js/map.js"></script><script src="js/part3.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/GLTFExporter.js"></script>
 <script>
 window.gameModel=async kind=>{
@@ -181,7 +181,7 @@ function kill(head){const d=document.createElement('div');d.textContent=`You ▸
 function fit(){R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();place();dirty=true}
 function set(m){SET.release();for(const k in keys)keys[k]=0;stick.x=stick.y=0;touchSprint=false;mode=m;window.UI.mode=m;
   document.body.classList.toggle('playing',m=='game');$('dot').style.display=m=='game'?'':'none';SFX.menu(m!='game');SET.wait=null;render()}
-function play(){borrow(false);gunPreview(false);P.set(-4,1.05,4);vel.set(0,0,0);yaw=2.36;pitch=0;third=false;slide=0;crouch=false;for(const d of dummies){d.hp=100;d.down=0;d.g.rotation.x=0}feed.innerHTML='';GUN.refill();resume()}
+function play(){borrow(false);gunPreview(false);P.set(...MAP.spawn);vel.set(0,0,0);yaw=2.36;pitch=0;third=false;slide=0;crouch=false;for(const d of dummies){d.hp=100;d.down=0;d.g.rotation.x=0}feed.innerHTML='';GUN.refill();resume()}
 function resume(){set('game');lock()}
 function lock(){if(!document.body.classList.contains('touch')&&!SET.getPad()){try{const r=R.domElement.requestPointerLock();r&&r.catch&&r.catch(()=>{})}catch(_){}}}
 function pause(sub){if(mode!='game')return;tab=sub?'settings':'pause';if(sub)stab=sub;set('paused');dirty=true;document.exitPointerLock&&document.exitPointerLock()}
