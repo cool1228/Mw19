@@ -78,8 +78,8 @@ new THREE.GLTFLoader().load('js/stim.glb',g=>{const T=THREE,m=g.scene;m.updateMa
   const shift=new T.Group(),turn=new T.Group();shift.position.copy(mid).negate();shift.add(m);turn.add(shift);turn.quaternion.setFromUnitVectors(dir,new T.Vector3(1,0,0));
   model=new T.Group();model.add(turn);model.scale.setScalar(.165/len)},undefined,e=>console.warn('stim model missing',e));
 let ac;const CUES=[[.16,'bandpass',900,.14,.25],[.52,'highpass',3500,.03,.7],[.85,'lowpass',500,.09,1],[.87,'highpass',5000,.35,.35],[1.7,'bandpass',600,.3,.18]];
-function cue([,type,freq,dur,vol]){try{ac=window.SFX&&SFX.ctx();if(!ac)return;const b=ac.createBuffer(1,ac.sampleRate*dur,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.min(1,i/200)*Math.pow(1-i/d.length,2);
-  const n=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();n.buffer=b;f.type=type;f.frequency.value=freq;g.gain.value=vol*2*(window.SET?SET.C.vMaster*SET.C.vWeapon:.5);n.connect(f);f.connect(g);g.connect(ac.destination);n.start()}catch(_){}}
+function cue([,type,freq,dur,vol]){try{ac=typeof SFX!='undefined'&&SFX.ctx();if(!ac)return;const b=ac.createBuffer(1,ac.sampleRate*dur,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.min(1,i/200)*Math.pow(1-i/d.length,2);
+  const n=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();n.buffer=b;f.type=type;f.frequency.value=freq;g.gain.value=vol*2*(typeof SET!='undefined'?SET.C.vMaster*SET.C.vWeapon:.5);n.connect(f);f.connect(g);g.connect(ac.destination);n.start()}catch(_){}}
 function grip(item,r,A,dir,out){const h=wp(r.hand),m=wp(r.mid),axis=wp(r.pky).sub(wp(r.idx)).normalize(),palm=axis.clone().cross(m.clone().sub(h)).normalize().multiplyScalar(-A.side);
   if(dir.y<0)axis.negate();item.position.copy(h).lerp(m,.8).addScaledVector(palm,.028).addScaledVector(axis,out);item.quaternion.setFromUnitVectors(new THREE.Vector3(1,0,0),axis);return axis}
 function cancel(){if(act.busy&&!used){charges++;hud()}act.stop();if(item)item.visible=false}
@@ -102,7 +102,7 @@ function pose(scene,root,arms){
   if(t>.14&&t<1.93){item.visible=true;grip(item,r,A,new THREE.Vector3(0,NEEDLE,0),0);
     inside.position.copy(rest).addScaledVector(delta,ramp(t,.88,.98))}
   return r.undo}
-addEventListener('keydown',e=>{if(!e.repeat&&window.SET&&SET.code(e)=='KeyQ')use()});
+addEventListener('keydown',e=>{if(!e.repeat&&typeof SET!='undefined'&&SET.code(e)=='KeyQ')use()});
 addEventListener('pointerdown',e=>{if(e.target.id=='stim')use()});
 const card=()=>'<small>Tactical</small><button class="card sel">Stim ×2<i>✓ Equipped</i></button><small>Lethal</small><button class="card sel">Throwing Knife<i>✓ Equipped</i></button>';
 return{card,use,tick,pose,reset,cancel,anim:{Action,wp,ramp,armPose,grip,inGame},

@@ -22,7 +22,7 @@ let thrown=false;const{Action,ramp,wp,armPose,grip,inGame}=STIM.anim,act=Action(
 const amped=()=>api.amped||!!(window.PERKS&&PERKS.amped);
 function use(){if(act.busy||held<=0||!proto||STIM.busy||!inGame())return;held--;thrown=false;down=false;act.start();show()}
 function refund(){if(!thrown){held++;thrown=true;show()}}
-function whoosh(){try{const X=window.SFX&&SFX.ctx();if(!X)return;const n=X.sampleRate*.32|0,b=X.createBuffer(1,n,X.sampleRate),a=b.getChannelData(0);for(let i=0;i<n;i++)a[i]=(Math.random()*2-1)*Math.sin(Math.PI*i/n);
+function whoosh(){try{const X=typeof SFX!='undefined'&&SFX.ctx();if(!X)return;const n=X.sampleRate*.32|0,b=X.createBuffer(1,n,X.sampleRate),a=b.getChannelData(0);for(let i=0;i<n;i++)a[i]=(Math.random()*2-1)*Math.sin(Math.PI*i/n);
   const s=X.createBufferSource(),f=X.createBiquadFilter(),g=X.createGain(),t=X.currentTime;s.buffer=b;f.type='bandpass';f.Q.value=2.5;f.frequency.setValueAtTime(700,t);f.frequency.exponentialRampToValueAtTime(3200,t+.14);f.frequency.exponentialRampToValueAtTime(900,t+.32);g.gain.value=1.6;s.connect(f).connect(g).connect(X.destination);s.start()}catch(_){}}
 function cancel(){if(act.busy)refund();act.stop();down=false;if(view)view.visible=false}
 // weapon swap while holding the throw: keep the knife and go straight to recovery
@@ -78,8 +78,8 @@ STIM.pose=(vs,root,arms)=>{if(view)view.visible=false;const base=sp(vs,root,arms
 STIM.reset=()=>{sr();cancel();held=1;spare=true;for(const k of[...knives])drop(k);show()};
 // ---- input. Holding pauses at the cocked pose; every way of letting go releases it ----
 const release=()=>down=false,press=()=>{use();if(act.busy&&act.t<HOLD)down=true};
-addEventListener('keydown',e=>{if(e.repeat||!window.SET)return;const c=SET.code(e);if(c=='KeyE')press();if(e.code=='Digit1'||e.code=='Digit2')swap()});
-addEventListener('keyup',e=>{if(window.SET&&e.code==SET.C.keys.knife)release()});
+addEventListener('keydown',e=>{if(e.repeat||typeof SET=='undefined')return;const c=SET.code(e);if(c=='KeyE')press();if(e.code=='Digit1'||e.code=='Digit2')swap()});
+addEventListener('keyup',e=>{if(typeof SET!='undefined'&&e.code==SET.C.keys.knife)release()});
 addEventListener('pointerdown',e=>{if(e.target.id=='knife')press()});
 for(const n of['pointerup','pointercancel'])addEventListener(n,e=>{if(e.target.id=='knife')release()});
 addEventListener('blur',release);document.addEventListener('visibilitychange',()=>{if(document.hidden)release()});

@@ -1,6 +1,8 @@
 // Warzone-style loadout picker, added on top of the lobby page
 window.ARMORY=w=>{const d=w.document,css=d.createElement('style');
 css.textContent=`.card.ok{opacity:1!important;cursor:pointer;filter:none!important}.card.ok::before,.card.ok::after,.card.ok svg.lock{display:none!important}
+.mid div.card.ok{opacity:1!important}.mid div.card.ok>.ic:last-child{display:none!important}
+.mid div.card.ok{border-color:#8a93a0}.mid div.card.ok small{color:#fff}
 #arm{position:fixed;inset:0;z-index:9999;background:#07090cf5;color:#fff;display:flex;flex-direction:column;font-family:inherit;padding:env(safe-area-inset-top) env(safe-area-inset-right) 8px env(safe-area-inset-left)}
 #arm h2{margin:0;padding:10px 16px;border-bottom:1px solid #333;font-size:18px;letter-spacing:2px;display:flex;justify-content:space-between}
 #arm .b{display:flex;flex:1;min-height:0;gap:12px;padding:10px 16px}#arm .l{width:36%;overflow:auto}#arm .r{flex:1;text-align:center;overflow:auto}
