@@ -36,7 +36,7 @@ function royal(show){if(!show){model.traverse(o=>{if(!o.isMesh||!o.visible)retur
 function frame(third){try{
   if(src)src.traverse(o=>{if(o.isMesh&&o.material.name=='royal_arms')o.visible=!(on&&arms)});
   if(arms){arms.r.visible=on;if(on){src.updateWorldMatrix(true,true);const p=arms.r.parent;arms.r.scale.setScalar(arms.srcLen()/arms.len/p.getWorldScale(new THREE.Vector3()).x);arms.r.updateMatrixWorld(true);
-    for(const a of arms.sides){a.t.position.copy(a.t.parent.worldToLocal(pos(a.s)));a.t.updateMatrixWorld(true)}apply(arms.list)}}
+    for(const a of arms.sides){a.t.position.copy(a.t.parent.worldToLocal(pos(a.s)));a.t.updateMatrixWorld(true)}apply(arms.list);if((window.dbg=(window.dbg||0)+1)<4||dbg%60==0)console.log('Aray dbg',dbg,arms.r.scale.x,arms.len,arms.srcLen(),arms.list.length,JSON.stringify(arms.sides.map(a=>[pos(a.s),pos(a.th),pos(a.sh)].map(v=>v.toArray().map(x=>+x.toFixed(3))))))}}
   if(on&&body===undefined&&typeof model!='undefined'&&model&&third)buildBody().catch(console.error);
   if(body){const show=on&&third&&model.visible;body.r.visible=show;if(typeof model!='undefined')royal(!on);
     if(show){if(body.r.parent!==model.parent)model.parent.add(body.r);model.updateMatrixWorld(true);body.r.scale.setScalar(body.k);body.r.updateMatrixWorld(true);
@@ -45,7 +45,19 @@ function frame(third){try{
 const set=v=>{on=v;try{localStorage.setItem('op',v?'aray':'royal')}catch(_){}sync()};
 const text=(el,v)=>{if(el&&el.textContent!==v)el.textContent=v};
 // adds Aray to the lobby's Operators screen (inside its frame) and keeps the labels current
-function sync(){for(const f of document.querySelectorAll('iframe')){try{const d=f.contentDocument;if(!d)continue;
+// show the equipped operator as the big lobby model, using the lobby's own loader (it understands VRM bones)
+async function preview(f){const w=f.contentWindow,api=w&&w.LobbyAPI,want=on?'aray':'royal';
+  if(!api||!api.loadModel||f.arayBusy||(f.arayShown||'royal')===want||/Not loaded|unavailable/.test(api.assetStatus().operator))return;
+  f.arayBusy=true;try{const raw=on?Uint8Array.from(atob(ARAY_DATA.body),c=>c.charCodeAt(0)):new Uint8Array(await gameModel('character'));
+    const copy=new w.Uint8Array(raw.length);copy.set(raw);if(await api.loadModel('operator',copy.buffer))f.arayShown=want}catch(e){console.error('Aray preview',e)}f.arayBusy=false}
+// the pause menu has its own Operators list
+function pause(){const royal=[...document.querySelectorAll('.panel button.card')].find(b=>b.id!='aray-pause'&&/^Royal/.test(b.textContent));if(!royal)return;
+  let card=document.getElementById('aray-pause');
+  if(!card){card=document.createElement('button');card.id='aray-pause';card.className='card';card.addEventListener('click',e=>{e.stopPropagation();set(true)});royal.addEventListener('click',()=>set(false));royal.after(card)}
+  for(const[el,name,sel]of[[card,'Aray',on],[royal,'Royal',!on]]){el.classList.toggle('sel',sel);const h=name+(sel?'<i>✓ Equipped</i>':'');if(el.dataset.h!==h){el.dataset.h=h;el.innerHTML=h}}
+  const panel=royal.closest('.panel');text(panel.querySelector('h2'),on?'Aray':'Royal');text(panel.querySelector('.note'),on?'Aray · model by Lisara_VT. First-person arms match.':'Golden-orange bodysuit and crown. First-person arms match.')}
+function sync(){pause();for(const f of document.querySelectorAll('iframe')){try{const d=f.contentDocument;if(!d)continue;
+  preview(f);
   text(d.getElementById('oname'),on?'Aray':'Royal');
   const royalBtn=d.querySelector('.strip button[data-x="op"]');if(!royalBtn)continue;
   let card=d.getElementById('aray-card');
