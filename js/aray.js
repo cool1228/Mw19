@@ -34,7 +34,6 @@ async function buildBody(){body=0;const r=await load('body'),list=[],s=n=>find(m
 // hide or restore Royal's meshes (the held gun, under the hand bone, always stays)
 function royal(show){if(!show){model.traverse(o=>{if(!o.isMesh||!o.visible)return;for(let p=o;p&&p!==model;p=p.parent)if(/^hand_/.test(p.name))return;o.visible=false;hidden.push(o)})}else{hidden.forEach(o=>o.visible=true);hidden=[]}}
 function frame(third){try{
-  if(btn)btn.hidden=document.getElementById('dot').style.display!='none';
   if(src)src.traverse(o=>{if(o.isMesh&&o.material.name=='royal_arms')o.visible=!(on&&arms)});
   if(arms){arms.r.visible=on;if(on){src.updateWorldMatrix(true,true);const p=arms.r.parent;arms.r.scale.setScalar(arms.srcLen()/arms.len/p.getWorldScale(new THREE.Vector3()).x);arms.r.updateMatrixWorld(true);
     for(const a of arms.sides){a.t.position.copy(a.t.parent.worldToLocal(pos(a.s)));a.t.updateMatrixWorld(true)}apply(arms.list)}}
@@ -43,8 +42,18 @@ function frame(third){try{
     if(show){if(body.r.parent!==model.parent)model.parent.add(body.r);model.updateMatrixWorld(true);body.r.scale.setScalar(body.k);body.r.updateMatrixWorld(true);
       body.hips.position.copy(body.hips.parent.worldToLocal(pos(body.sp)));body.hips.updateMatrixWorld(true);apply(body.list)}}
 }catch(e){console.error('Aray',e);on=false;royal(true)}}
-const btn=document.createElement('button');const label=()=>btn.textContent='Operator: '+(on?'Aray (model by Lisara_VT)':'Royal')+' ⇄';label();
-btn.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(8px + env(safe-area-inset-bottom));z-index:1500;padding:9px 16px;font:600 13px system-ui;color:#fff;background:#14171ddd;border:1px solid #ffffff44;border-radius:6px';
-btn.onclick=()=>{on=!on;try{localStorage.setItem('op',on?'aray':'royal')}catch(_){}label()};for(const e of['pointerdown','pointerup','mousedown','touchstart'])btn.addEventListener(e,x=>x.stopPropagation());
-document.body.appendChild(btn);
+const set=v=>{on=v;try{localStorage.setItem('op',v?'aray':'royal')}catch(_){}sync()};
+const text=(el,v)=>{if(el&&el.textContent!==v)el.textContent=v};
+// adds Aray to the lobby's Operators screen (inside its frame) and keeps the labels current
+function sync(){for(const f of document.querySelectorAll('iframe')){try{const d=f.contentDocument;if(!d)continue;
+  text(d.getElementById('oname'),on?'Aray':'Royal');
+  const royalBtn=d.querySelector('.strip button[data-x="op"]');if(!royalBtn)continue;
+  let card=d.getElementById('aray-card');
+  if(!card){card=d.createElement('button');card.id='aray-card';card.innerHTML=royalBtn.innerHTML;card.querySelector('b').textContent='Aray';card.querySelector('small').textContent='Model by Lisara_VT';
+    card.addEventListener('click',e=>{e.stopPropagation();set(true)});royalBtn.addEventListener('click',()=>set(false));royalBtn.after(card)}
+  for(const[el,sel]of[[card,on],[royalBtn,!on]]){const o=sel?'2px solid #fff':'';if(el.style.outline!==o)el.style.outline=o;el.setAttribute('aria-pressed',sel)}
+  text(d.querySelector('.emblem h2'),on?'Aray':'Royal');
+  for(const row of d.querySelectorAll('.info p'))if(row.firstChild&&row.firstChild.textContent=='Name')text(row.querySelector('b'),on?'Aray':'Royal')
+}catch(e){console.error('Aray list',e)}}}
+setInterval(sync,300);
 return{frame,arms(source){src=source;arms=null;buildArms(source).catch(console.error)}}})();
