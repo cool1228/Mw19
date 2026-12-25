@@ -86,7 +86,9 @@ const SWAP=(()=>{
 let f,ready=false,ig=false,shown=false;
 window.closeSettings=()=>UI.back();
 const KEYS={Forward:'forward',Back:'back',Left:'left',Right:'right',Jump:'jump',Crouch:'slide',Sprint:'sprint',Reload:'reload'};
-const SK={factory:0,dune:1,gilded:3};
+const IDS=['factory','gilded','dune','arctic','crimson'],SK=Object.fromEntries(IDS.map((n,i)=>[n,i]));
+// keep the lobby and the game on the same gun finish
+function showSkin(w){w.eval(`if((load2.list[load2.slot].skin||'factory')!=='${IDS[SET.C.skin]||'factory'}'){load2.list[load2.slot].skin='${IDS[SET.C.skin]||'factory'}';store.set('lobby.loadout',load2);window.LobbyAPI.realign?.();render()}`)}
 function setting(k,v){const[c,n]=k.split('.'),C=SET.C,a=UI.apply;
   if(c=='Camera'){const m={'World FOV':['hfov',v],'Weapon and arms FOV':['vmFov',v],'ADS FOV multiplier':['adsZoom',v],'Camera shake':['shake',v/50],'Weapon bobbing':['bob',v/50],'ADS sensitivity multiplier':['ads',v]}[n];m&&a(...m)}
   else if(c=='Keyboard & Mouse'){if(KEYS[n]){const old=C.keys[KEYS[n]];for(const x in C.keys)if(C.keys[x]==v)C.keys[x]=old;C.keys[KEYS[n]]=v;SET.save();return}
@@ -102,6 +104,8 @@ function setting(k,v){const[c,n]=k.split('.'),C=SET.C,a=UI.apply;
 function make(){f=document.createElement('iframe');f.id='lobbyframe';f.title='Lobby';f.allow='gamepad; autoplay';
   f.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;z-index:1000;background:#000';
   f.onload=()=>{const w=f.contentWindow;ready=true;
+    // first load: the game takes the finish saved in the lobby
+    const saved=SK[w.eval('load2.list[load2.slot].skin')];if(saved!==undefined){SET.C.skin=saved;GUN.setSkin(saved);SET.save()}else showSkin(w);
     w.addEventListener('lobby:start',()=>UI.play());
     w.addEventListener('lobby:setting',e=>setting(e.detail.key,e.detail.value));
     w.addEventListener('lobby:loadout',e=>{const s=SK[e.detail.skin||'factory'];if(s!==undefined){SET.C.skin=s;GUN.setSkin(s);SET.save()}});
@@ -112,6 +116,7 @@ function make(){f=document.createElement('iframe');f.id='lobbyframe';f.title='Lo
 const fn=(on,inGame=false)=>{fn.on=on;ig=inGame;if(!f){if(!on)return;make()}
   if(ready&&shown!=ig){shown=ig;f.contentWindow.LobbyAPI.ingame(ig)}
   const was=f.style.visibility!='hidden';f.style.visibility=on?'visible':'hidden';
+  if(on&&!was&&ready)showSkin(f.contentWindow);
   if(ready){f.contentWindow.__off=!on;if(on&&!was)f.contentWindow.focus();else if(!on&&was){f.blur();window.focus()}}};
 return fn})();
 </script>
