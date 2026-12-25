@@ -48,13 +48,17 @@ function up(e){const p=ptr.get(e.pointerId);if(p&&p.t=='slide'&&SET.C.slideMode=
 addEventListener('pointerup',up);addEventListener('pointercancel',up);addEventListener('contextmenu',e=>e.preventDefault());
 
 // collision: three spheres up a capsule against every map triangle (map is tiny)
+const stepRay=new T.Raycaster();
 function collide(){
-  const r=.35;let hit=false;
+  const r=.35;let hit=false,step=null;const vy=Math.max(vel.y,0),sp=Math.hypot(vel.x,vel.z);
+  if(grounded&&vel.y<=.01&&sp>.5){stepRay.set(V(P.x+vel.x/sp*.45,P.y+.6,P.z+vel.z/sp*.45),V(0,-1,0));stepRay.far=.6;const h=stepRay.intersectObjects(mapMeshes)[0];
+    if(h&&Math.abs(h.face.normal.y)>.7&&h.point.y-P.y>.04&&h.point.y-P.y<.5){step=h.point.y;P.y+=Math.min(step-P.y,Math.max(.012,(step-P.y)*.12));vel.y=0;hit=true}}
   for(const h of[r,height/2,height-r])for(const t of MAP.on?MAP.near(P):tris){
     c.set(P.x,P.y+h,P.z);t.tri.closestPointToPoint(c,q);n.subVectors(c,q);const d=n.length();
-    if(d>=r||d<1e-6)continue;n.divideScalar(d);
+    if(d>=r||d<1e-6||(step!==null&&h==r&&q.y<=step+.03))continue;n.divideScalar(d);
     if(n.y>.65&&h==r){P.y+=(r-d)/n.y;hit=true;if(vel.y<0)vel.y=0}
     else{P.addScaledVector(n,r-d);const v=vel.dot(n);if(v<0)vel.addScaledVector(n,-v)}}
+  if(vel.y>vy)vel.y=vy;
   for(const d of dummies){if(d.hp<=0)continue;const x=P.x-d.x,z=P.z-d.z,l=Math.hypot(x,z);if(l<.7&&l>0&&P.y<d.y+1.8){P.x=d.x+x/l*.7;P.z=d.z+z/l*.7}}
   return hit}
 function headBlocked(){for(const h of[1.1,1.45]){c.set(P.x,P.y+h,P.z);for(const t of MAP.on?MAP.near(P):tris){t.tri.closestPointToPoint(c,q);if(q.distanceTo(c)<.33)return true}}return false}
