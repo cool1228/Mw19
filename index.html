@@ -73,10 +73,11 @@ html body #pz{width:42px;height:42px;background:#131417c0;border:1px solid #ffff
 window.gameModel=async kind=>{
   const glb=(o,animations=[])=>new Promise(ok=>new T.GLTFExporter().parse(o,ok,{binary:true,animations}));
   if(kind=='weapon'){const g=GUN.vm.world.children[0].clone();g.position.set(0,0,0);g.traverse(m=>{if(m.isMesh){m.material=GUN.vm.origs[m.userData.slot].clone();m.material.roughnessMap=null;m.userData={}}});return glb(g)}
-  const chr=await load(D.chr),who=chr.scene,old=[];attachBody(who);
+  const chr=await load(D.chr),who=chr.scene,old=[];attachBody(who);const dress=window.ARAY&&ARAY.prepare(who);
   who.traverse(o=>{if(o.isSkinnedMesh&&!o.visible)old.push(o)});for(const o of old)o.parent.remove(o);
   const tex=await new T.TextureLoader().loadAsync(ROYAL.crown.tex);tex.flipY=false;tex.encoding=T.sRGBEncoding;
   who.traverse(o=>{if(!o.isMesh)return;const body=o.isSkinnedMesh;o.material=new T.MeshStandardMaterial(body?{color:0xd63a00,emissive:0x1c0700,roughness:.6,metalness:.15,skinning:true}:{map:tex,metalness:.3,roughness:.45,side:T.DoubleSide})});
+  dress&&await dress();
   return glb(who,[T.AnimationClip.findByName(chr.animations,'Idle_Loop')])};
 </script>
 <script type="text/x-run" data-src="js/part4.js" data-size="12905537"></script>
