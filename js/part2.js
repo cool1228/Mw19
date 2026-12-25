@@ -115,7 +115,7 @@ async function loadGun(){const gltf=cfg.model.endsWith('.glb')?await new Promise
   for(const k in acts){acts[k].play();acts[k].setEffectiveWeight(acts[k].w)}
   if(acts.idle.hold!==undefined){acts.idle.time=acts.idle.hold;acts.idle.paused=true}
   mixer2.update(0);gun.updateMatrixWorld(true);
-  await fitGun(src,await load(MP5_NEW));fitArms(src);
+  await fitGun(src,await load(MP5_NEW));fitArms(src);window.ARAY&&ARAY.arms(src);
   const skinned=[];src.traverse(o=>{if(!o.isMesh)return;o.frustumCulled=false;o.material.envMapIntensity=.25;if(cfg.gunMaterial.test(o.material.name)){skinned.push(o);const name=o.material.name;if(!origs[name]){Object.assign(o.material,cfg.material);origs[name]=o.material}o.material=origs[name];o.userData.slot=name}});
   // where the sights are in the holding pose, and a static copy of the gun for third person
   const body=skinned[0],bi=body.geometry.attributes.skinIndex.getX(0),M=new T.Matrix4().multiplyMatrices(body.skeleton.bones[bi].matrixWorld,body.skeleton.boneInverses[bi]);
@@ -214,7 +214,7 @@ function animateVM(dt){const sprinting=(sprint||tac)&&grounded,moving=Math.hypot
   const top=reload>0&&acts.reload?'reload':shot>0?(acts.fire&&acts.fire.isRunning()?'fire':'draw'):sprinting&&acts.sprint?'sprint':moving&&acts.walk?'walk':'idle';
   let sum=0;for(const k in acts){const x=acts[k];x.w+=((k==top?1:0)-x.w)*(1-Math.exp(-30*dt));sum+=x.w}
   for(const k in acts)acts[k].setEffectiveWeight(acts[k].w/(sum||1));mixer2.update(dt)}
-function draw(dt){if(!ready)return;world.visible=third;{bloom*=Math.exp(-11*dt);const g=4+(grounded?Math.min(9,Math.hypot(vel.x,vel.z))*1.1:12)+(crouch?-1.5:0)+bloom;gap+=(g-gap)*(1-Math.exp(-22*dt));const x=$g('dot');x.style.setProperty('--g',gap.toFixed(1)+'px');x.style.opacity=Math.max(0,1-a*5);x.style.visibility=a>.2?'hidden':'visible'}if(third)return;
+function draw(dt){if(!ready)return;world.visible=third;window.ARAY&&ARAY.frame(third);{bloom*=Math.exp(-11*dt);const g=4+(grounded?Math.min(9,Math.hypot(vel.x,vel.z))*1.1:12)+(crouch?-1.5:0)+bloom;gap+=(g-gap)*(1-Math.exp(-22*dt));const x=$g('dot');x.style.setProperty('--g',gap.toFixed(1)+'px');x.style.opacity=Math.max(0,1-a*5);x.style.visibility=a>.2?'hidden':'visible'}if(third)return;
   // viewmodel camera: its own FOV; ADS always blends to the same FOV so the sights look identical at any setting
   // the optic grows as the aimed view zooms in (and shrinks as it widens); unchanged at default settings
   const tn=v=>Math.tan(v*Math.PI/360),aimT=cfg.adsRel?tn(vfov(hfov))*cfg.adsZoom:Math.min(tn(vfov(hfov)),tn(vfov(75))*cfg.adsZoom);
