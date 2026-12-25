@@ -1,6 +1,6 @@
 // Tactical Stim + shared viewmodel animation controller (easing, state machine, arm IK)
 window.STIM=(()=>{
-const DUR=.85,HIT=.55,BOOST=4,HEAL=50,MAXHP=100;
+const DUR=2,HIT=.57,BOOST=4,HEAL=50,MAXHP=100;
 let charges=2,hp=MAXHP,boost=0,item;
 const css=document.createElement('style');css.textContent='#stimfx{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 62%,rgba(60,230,190,.32))}#stimhud{position:fixed;right:calc(14px + env(safe-area-inset-right,0px));bottom:calc(64px + env(safe-area-inset-bottom,0px));text-align:right;pointer-events:none;font:600 14px Saira,sans-serif;color:#fff;text-shadow:0 1px 3px #000}';
 document.head.appendChild(css);
@@ -46,19 +46,22 @@ function solve(scene,A,keys,p,drop){
   // restore order matters: the shoulder lift is undone last
   return{...r,undo:r.undo.concat(lifted),dir:now.dir}}
 function turnBone(bone,q){const own=bone.getWorldQuaternion(new THREE.Quaternion()),par=bone.parent.getWorldQuaternion(new THREE.Quaternion()).invert();bone.quaternion.copy(par.multiply(q).multiply(own));bone.updateMatrixWorld(true)}
-// ---- Stim: left arm only, 0.85 s. The weapon stays on screen the whole time ----
+// ---- Stim: left arm only, 2 s. The weapon stays on screen the whole time ----
 const act=Action();let used=false;
 const NEEDLE=1; // set to -1 if the injector appears upside down
-const N=[.35,-.9,.25],UP=[.1,1,.1],Z=[0,0,0];
+const N=[.3,-.45,.84],UP=[.1,1,.1],Z=[0,0,0];
 const KEYS=[
   [0,   null,            UP, 0,   Z],
-  [.14, [-.30,-.45,-.15],UP, .8,  Z,'inBack'],
-  [.17, [-.30,-.45,-.15],N,  0,   Z],
-  [.35, [-.16,-.12,-.32],N,  0,   Z,'outBack'],
-  [.55, [-.12,-.34,-.18],N,  0,   Z,'outExpo'],
-  [.60, [-.12,-.355,-.18],N, 0,   Z,'outQuint'],
-  [.70, [-.18,-.25,-.22],N,  0,   Z,'outQuint'],
-  [.84, [-.28,-.45,-.15],N,  .3,  Z,'inBack'],
+  [.13, [-.34,-.36,-.25],UP, .7,  Z],                 // reach down the left side
+  [.16, [-.35,-.34,-.26],UP, 0,   Z],                 // grab
+  [.32, [-.23,-.15,-.32],UP, 0,   Z,'outQuint'],      // pull it out, upright
+  [.46, [-.17,-.14,-.34],N,  0,   Z],                 // wrist turns the needle to you
+  [.51, [-.18,-.13,-.37],N,  0,   Z],                 // tiny wind-up
+  [.57, [-.11,-.20,-.19],N,  0,   Z,'outExpo'],       // stab
+  [.72, [-.11,-.205,-.188],N,0,   Z],                 // wait
+  [.78, [-.17,-.15,-.32],N,  0,   Z,'outQuint'],      // pull out
+  [.86, [-.21,-.16,-.32],UP, 0,   Z],                 // wrist back to vertical
+  [.93, [-.28,-.44,-.24],UP, .2,  Z],                 // down and away
   [1,   null,            UP, 0,   Z,'outQuint']];
 function cancel(){if(act.busy&&!used){charges++;hud()}act.stop();if(item)item.visible=false}
 function use(){if(act.busy||charges<=0||window.KNIFE&&KNIFE.busy||!inGame()||window.GUN&&GUN.reloading)return;charges--;used=false;act.start();hud()}
@@ -78,7 +81,7 @@ new THREE.GLTFLoader().load('js/stim.glb',g=>{const T=THREE,m=g.scene;m.updateMa
   m.traverse(o=>{if(o.isMesh){o.material.envMapIntensity=.35;o.frustumCulled=false}});
   const shift=new T.Group(),turn=new T.Group();shift.position.copy(mid).negate();shift.add(m);turn.add(shift);turn.quaternion.setFromUnitVectors(dir,new T.Vector3(1,0,0));
   model=new T.Group();model.add(turn);model.scale.setScalar(.24/len)},undefined,e=>console.warn('stim model missing',e));
-let ac;const CUES=[[.14,'bandpass',900,.1,.25],[.3,'highpass',3500,.03,.7],[.53,'lowpass',500,.09,1],[.55,'highpass',5000,.25,.35],[.9,'bandpass',600,.2,.18]];
+let ac;const CUES=[[.08,'bandpass',900,.14,.25],[.36,'highpass',3500,.03,.7],[.56,'lowpass',500,.09,1],[.58,'highpass',5000,.35,.35],[.85,'bandpass',600,.3,.18]];
 function cue([,type,freq,dur,vol]){try{ac=ac||new AudioContext();ac.resume();const b=ac.createBuffer(1,ac.sampleRate*dur,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.min(1,i/200)*Math.pow(1-i/d.length,2);
   const n=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();n.buffer=b;f.type=type;f.frequency.value=freq;g.gain.value=vol*(window.SET?SET.C.vMaster*SET.C.vWeapon:.5);n.connect(f);f.connect(g);g.connect(ac.destination);n.start()}catch(_){}}
 function grip(item,r,A,dir,out){const h=wp(r.hand),m=wp(r.mid),axis=wp(r.pky).sub(wp(r.idx)).normalize(),palm=axis.clone().cross(m.clone().sub(h)).normalize().multiplyScalar(-A.side);
@@ -86,16 +89,16 @@ function grip(item,r,A,dir,out){const h=wp(r.hand),m=wp(r.mid),axis=wp(r.pky).su
 function pose(scene,root,arms){
   const A=arms.find(a=>a.side<0),p=act.p;if(item)item.visible=false;if(p<0||!A||!model)return null;if(!item)make(scene);
   // weapon cant: +12 deg roll, -8 deg yaw, 5 cm right. part2 rebuilds root every frame, so this cannot accumulate
-  const cant=span(p,0,.2,'outQuint')*(1-span(p,.75,1,'outQuint'));
+  const cant=span(p,0,.12,'outQuint')*(1-span(p,.86,1));
   root.rotation.z+=12*Math.PI/180*cant;root.rotation.y-=8*Math.PI/180*cant;root.position.x+=.05*cant;
   const r=solve(scene,A,KEYS,p,0);if(!r||!r.hand)return r&&r.undo;
-  if(p>=.15&&p<.84){
-    const flick=Math.sin(Math.PI*clamp((p-.27)/.08)),press=span(p,.53,.57,'outExpo')*(1-span(p,.62,.7));
+  if(p>=.14&&p<.93){
+    const flick=Math.sin(Math.PI*clamp((p-.36)/.06)),press=span(p,.57,.61,'outExpo')*(1-span(p,.72,.77));
     const knuckle=wp(r.pky).sub(wp(r.idx)).normalize();
     let thumb;r.hand.traverse(b=>{if(!thumb&&/^Thumb_/.test(b.name))thumb=b});
     if(thumb)turnBone(thumb,new THREE.Quaternion().setFromAxisAngle(knuckle,(.45*flick+.3*press)*A.side));
     item.visible=true;grip(item,r,A,r.dir.clone().multiplyScalar(NEEDLE),0);
-    inside.position.copy(rest).addScaledVector(delta,span(p,.53,.57,'outExpo'))}
+    inside.position.copy(rest).addScaledVector(delta,span(p,.57,.61,'outExpo'))}
   return r.undo}
 const bindCache=new Map();
 function bindQuat(scene,b){if(bindCache.has(b))return bindCache.get(b);let q=null;scene.traverse(o=>{if(q||!o.isSkinnedMesh)return;const i=o.skeleton.bones.indexOf(b),p=o.skeleton.bones.indexOf(b.parent);
