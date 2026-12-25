@@ -16,15 +16,15 @@ function make(pos,vel){const g=new THREE.Group(),m=proto.clone(),
   glow=new THREE.Mesh(new THREE.RingGeometry(.3,.38,32),new THREE.MeshBasicMaterial({color:0xffb02e,transparent:true,opacity:.85,side:THREE.DoubleSide,depthWrite:false}));
   glow.rotation.x=-Math.PI/2;glow.visible=false;m.scale.multiplyScalar(1.9);g.add(m,glow);g.position.copy(pos);scene.add(g);const k={g,m,glow,vel,spin:0,killed:false};knives.push(k);if(!vel)rest(k,pos);return k}
 function rest(k,p){k.vel=null;k.g.position.set(p.x,p.y+.03,p.z);k.g.rotation.set(0,Math.random()*6.28,0);k.m.quaternion.identity();k.glow.visible=true}
-// quick tap 0.45 s (0.35 s with Amped); the knife leaves the hand after about 0.14 s
-const HOLD=.18,SPAWN=.3,RECOVER=.55;
-let thrown=false;const{Action,span,wp,solve,grip,inGame}=STIM.anim,act=Action();
+// timed from the reference clip: gun gone at once, left hand reaches out, right arm whips up and sweeps down
+const DUR=.9,HOLD=.13,SPAWN=.18,RECOVER=.6;
+let thrown=false;const{Action,ramp,wp,armPose,grip,inGame}=STIM.anim,act=Action();
 const amped=()=>api.amped||!!(window.PERKS&&PERKS.amped);
 function use(){if(act.busy||held<=0||!proto||STIM.busy||!inGame())return;held--;thrown=false;down=false;act.start();show()}
 function refund(){if(!thrown){held++;thrown=true;show()}}
 function cancel(){if(act.busy)refund();act.stop();down=false;if(view)view.visible=false}
 // weapon swap while holding the throw: keep the knife and go straight to recovery
-function swap(){if(!act.busy||thrown)return;if(down&&act.p>=HOLD-.001){refund();down=false;act.p=RECOVER}else cancel()}
+function swap(){if(!act.busy||thrown)return;if(down&&act.t>=HOLD-.001){refund();down=false;act.t=RECOVER}else cancel()}
 function launch(){const d=cam.getWorldDirection(new THREE.Vector3()),k=make(cam.position.clone().addScaledVector(d,.6),d.clone().multiplyScalar(30));k.g.quaternion.setFromUnitVectors(X(),d)}
 const hitMap=(from,dir,far)=>{ray.set(from,dir);ray.near=0;ray.far=far;return ray.intersectObjects(mapMeshes)[0]};
 function fly(k,dt){const a=k.g.position.clone();k.vel.y-=14*dt;const step=k.vel.clone().multiplyScalar(dt),len=step.length();if(len<1e-5)return;const dir=step.clone().divideScalar(len),wall=hitMap(a,dir,len+.04);
@@ -40,43 +40,42 @@ function tick(dt){if((noteT-=dt)<=0)note.textContent='';
   if(spare&&proto&&mapMeshes.length){const h=hitMap(V([P.x+2.5,P.y+1.5,P.z]),V([0,-1,0]),8);spare=false;make(h?h.point:V([P.x+1,P.y,P.z]),null)}
   if(act.busy){
     if(!inGame())cancel();
-    else{const[,p]=act.step(dt,amped()?.35:.45,down&&!thrown?HOLD:null);
-      if(!thrown&&p>=SPAWN){thrown=true;launch()}}}
+    else{const[,t]=act.step(dt*(amped()?1.3:1),DUR,down&&!thrown?HOLD:null);
+      if(!thrown&&t>=SPAWN){thrown=true;launch()}}}
   for(const k of[...knives]){if(k.vel){fly(k,dt);if(k.g.position.y<-20)drop(k)}
     else{const p=k.g.position;k.glow.material.opacity=.6+.3*Math.sin(performance.now()*.006);
       if(held<MAX&&Math.hypot(P.x-p.x,P.z-p.z)<1.4&&Math.abs(p.y-P.y)<1.6){held++;show();say('+1 Throwing Knife');drop(k)}}}}
-// ---- poses: camera space, metres, -Z is forward ----
-const Z=[0,0,0],U=[-.1,1,-.2],CANT=[-.7,.7,-.1];
+// ---- poses: [time, wrist, wrist->elbow, wrist->knuckles, pinky->index, finger curl, thumb curl, stop] ----
 const RIGHT=[
-  [0,   null,             U,       0,  Z],
-  [.16, [.26,-.17,-.31],  CANT,    0,  Z,'outQuint'],       // snaps in low on the right
-  [.20, [.27,-.165,-.30], CANT,    0,  Z],
-  [.34, [.07,-.12,-.50],  [-.3,.3,-.9],.3,[-30,30,0],'outExpo'], // flat whip forward
-  [.55, [-.10,-.40,-.32], U,       .6, [-35,15,0],'outQuint'],
-  [.85, null,             U,       0,  Z,'outQuint'],
-  [1,   null,             U,       0,  Z]];
+  [0,   null],
+  [.07, [.34,-.30,-.32],[.4,-.85,.3],  [-.1,.8,-.6],  [-.9,.1,-.4], 1.2,1],
+  [.17, [.17,-.035,-.38],[.25,-.92,.3], [-.1,.75,-.65],[-1,0,-.1],  .7,.6],   // up and release
+  [.24, [.09,-.075,-.42],[.55,-.6,.58], [-.4,.1,-.9],  [-.8,.5,.3], .5,.5],
+  [.33, [.04,-.13,-.36], [.9,-.25,.35], [-.9,-.15,-.4],[-.2,.95,.2],.8,.8],   // sweeps across
+  [.46, [.05,-.18,-.33], [.92,-.3,.25], [-.9,-.3,-.3], [-.2,.95,.2],.9,.9],
+  [.62, [.16,-.38,-.30], [.7,-.7,.2],   [-.7,-.7,-.2], [-.4,.9,.2], 1,1],
+  [DUR, null]];
 const LEFT=[
-  [0,   null,             U, 0,  Z],
-  [.18, [-.25,-.25,-.26], U, .5, Z,'outQuint'],
-  [.34, [-.30,-.42,-.22], U, .4, Z],
-  [.55, [-.30,-.42,-.22], U, .4, Z],
-  [.90, null,             U, 0,  Z,'outQuint'],
-  [1,   null,             U, 0,  Z]];
+  [0,   null],
+  [.05, [-.21,-.21,-.34],[-.65,-.45,.6],[.5,.25,-.85],[.75,.55,.35],.15,.3],
+  [.11, [-.14,-.125,-.43],[-.65,-.45,.6],[.4,.3,-.87],[.8,.5,.3],   .05,.2,1],   // reaches toward the target
+  [.20, [-.19,-.19,-.37],[-.65,-.5,.57],[.5,.2,-.85],[.75,.55,.35], .4,.6],
+  [.34, [-.30,-.40,-.28],[-.5,-.7,.5],  [.6,.3,-.75],[.6,.7,.4],    .9,1],
+  [DUR, null]];
 function pose(vs,root,arms){
-  const R=arms.find(a=>a.side>0),L=arms.find(a=>a.side<0),p=act.p;if(p<0||!R||!L||!proto)return null;
+  const R=arms.find(a=>a.side>0),L=arms.find(a=>a.side<0),t=act.t;if(t<0||!R||!L||!proto)return null;
   if(!view){view=proto.clone();view.scale.multiplyScalar(1.15);vs.add(view)}
-  // weapon goes straight down, stays out of view, comes straight back up
-  const drop=.45*span(p,0,.12,'outQuint')*(1-span(p,RECOVER,.92,'outQuint'));root.position.y-=drop;
-  const l=solve(vs,L,LEFT,p,drop),r=solve(vs,R,RIGHT,p,drop);
-  view.visible=!thrown&&p>.02&&p<SPAWN&&!!(r&&r.hand);
-  if(view.visible)grip(view,r,R,new THREE.Vector3(...(p<.24?[-.5,.85,.1]:[0,.2,-1])),.09);
+  const drop=ramp(t,0,.05)*(1-ramp(t,RECOVER,DUR-.04));root.position.y-=.5*drop;root.position.x+=.06*drop;root.rotation.z-=.25*drop;
+  const l=armPose(vs,L,LEFT,t),r=armPose(vs,R,RIGHT,t);
+  view.visible=!thrown&&t>.03&&t<SPAWN&&!!r;
+  if(view.visible){grip(view,r,R,new THREE.Vector3(0,1,0),.09);const f=wp(r.mid).sub(wp(r.hand)).normalize();view.quaternion.setFromUnitVectors(new THREE.Vector3(1,0,0),f);view.position.copy(wp(r.mid)).addScaledVector(f,.06)}
   return[...(l?l.undo:[]),...(r?r.undo:[])]}
 const st=STIM.tick,sp=STIM.pose,sr=STIM.reset,sc=STIM.cancel;
 STIM.tick=dt=>{st(dt);tick(dt)};
 STIM.pose=(vs,root,arms)=>{if(view)view.visible=false;const base=sp(vs,root,arms);return act.busy?pose(vs,root,arms):base};
 STIM.reset=()=>{sr();cancel();held=1;spare=true;for(const k of[...knives])drop(k);show()};
 // ---- input. Holding pauses at the cocked pose; every way of letting go releases it ----
-const release=()=>down=false,press=()=>{use();if(act.busy&&act.p<HOLD)down=true};
+const release=()=>down=false,press=()=>{use();if(act.busy&&act.t<HOLD)down=true};
 addEventListener('keydown',e=>{if(e.repeat||!window.SET)return;const c=SET.code(e);if(c=='KeyE')press();if(e.code=='Digit1'||e.code=='Digit2')swap()});
 addEventListener('keyup',e=>{if(window.SET&&e.code==SET.C.keys.knife)release()});
 addEventListener('pointerdown',e=>{if(e.target.id=='knife')press()});
