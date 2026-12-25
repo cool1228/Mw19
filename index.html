@@ -69,6 +69,7 @@ html body #pz{width:42px;height:42px;background:#131417c0;border:1px solid #ffff
 <script type="text/x-run" data-src="js/aray.js" data-size="4825161"></script><script type="text/x-run" data-src="js/part2.js" data-size="9318427"></script>
 <script type="text/x-run" data-src="js/stim.js" data-size="6000"></script>
 <script type="text/x-run" data-src="js/knife.js" data-size="4000"></script>
+<script type="text/x-run" data-src="js/armory.js" data-size="3000"></script>
 <script type="text/x-run" data-src="js/map.js" data-size="6000"></script><script type="text/x-run" data-src="js/water.js" data-size="4000"></script><script type="text/x-run" data-src="js/part3.js" data-size="2215522"></script>
 <script type="text/x-run" data-src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/GLTFExporter.js" data-size="70000"></script>
 <script type="text/x-run">
@@ -92,6 +93,7 @@ const IDS=['factory','gilded','dune','arctic','crimson'],SK=Object.fromEntries(I
 // keep the lobby and the game on the same gun finish
 function showSkin(w){w.eval(`if((load2.list[load2.slot].skin||'factory')!=='${IDS[SET.C.skin]||'factory'}'){load2.list[load2.slot].skin='${IDS[SET.C.skin]||'factory'}';store.set('lobby.loadout',load2);window.LobbyAPI.realign?.();render()}`)}
 function setting(k,v){const[c,n]=k.split('.'),C=SET.C,a=UI.apply;
+  if(n=='Third person'){C.third=v=='On'||v===true;SET.save();if(window.UI.mode!='lobby')third=C.third;return}
   if(c=='Camera'){const m={'World FOV':['hfov',v],'Weapon and arms FOV':['vmFov',v],'ADS FOV multiplier':['adsZoom',v],'Camera shake':['shake',v/50],'Weapon bobbing':['bob',v/50],'ADS sensitivity multiplier':['ads',v]}[n];m&&a(...m)}
   else if(c=='Keyboard & Mouse'){if(KEYS[n]){const old=C.keys[KEYS[n]];for(const x in C.keys)if(C.keys[x]==v)C.keys[x]=old;C.keys[KEYS[n]]=v;SET.save();return}
     const m={'Horizontal sensitivity':['sensH',v/6],'Vertical sensitivity':['sensV',v/6],'ADS sensitivity':['ads',v],'ADS mode':['adsMode',v=='Toggle'?'Toggle':'Default'],'Sprint behavior':['sprintMode',v],'Slide behavior':['slideMode',v=='Hold crouch'?'Hold':'Press'],'Automatic sprint':['auto',v=='On'],'Invert vertical aim':['invert',v=='On']}[n];m&&a(...m)}
@@ -105,7 +107,7 @@ function setting(k,v){const[c,n]=k.split('.'),C=SET.C,a=UI.apply;
   else if(c=='Controller'){const m={'Horizontal sensitivity':['padX',v/6],'Vertical sensitivity':['padY',v/6],'Left stick deadzone':['dead',v/100],'ADS mode':['adsMode',v=='Toggle'?'Toggle':'Default'],'Sprint behavior':['sprintMode',v]}[n];m&&a(...m)}}
 function make(){f=document.createElement('iframe');f.id='lobbyframe';f.title='Lobby';f.allow='gamepad; autoplay';
   f.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;z-index:1000;background:#000';
-  f.onload=()=>{const w=f.contentWindow;ready=true;
+  f.onload=()=>{const w=f.contentWindow;ready=true;window.ARMORY&&ARMORY(w);
     // first load: the game takes the finish saved in the lobby
     const saved=SK[w.eval('load2.list[load2.slot].skin')];if(saved!==undefined){SET.C.skin=saved;GUN.setSkin(saved);SET.save()}else showSkin(w);
     w.addEventListener('lobby:start',()=>UI.play());
@@ -189,7 +191,7 @@ function kill(head){const d=document.createElement('div');d.textContent=`You ▸
 function fit(){R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();place();dirty=true}
 function set(m){SET.release();for(const k in keys)keys[k]=0;stick.x=stick.y=0;touchSprint=false;mode=m;window.UI.mode=m;
   document.body.classList.toggle('playing',m=='game');$('dot').style.display=m=='game'?'':'none';SFX.menu(m!='game');SET.wait=null;render()}
-function play(){window.STIM&&STIM.reset();borrow(false);gunPreview(false);P.set(...MAP.spawn);vel.set(0,0,0);yaw=2.36;pitch=0;third=false;slide=0;crouch=false;for(const d of dummies){d.hp=100;d.down=0;d.g.rotation.x=0}feed.innerHTML='';GUN.refill();resume()}
+function play(){window.STIM&&STIM.reset();borrow(false);gunPreview(false);P.set(...MAP.spawn);vel.set(0,0,0);yaw=2.36;pitch=0;third=!!SET.C.third;slide=0;crouch=false;for(const d of dummies){d.hp=100;d.down=0;d.g.rotation.x=0}feed.innerHTML='';GUN.refill();resume()}
 function resume(){set('game');lock()}
 function lock(){if(!document.body.classList.contains('touch')&&!SET.getPad()){try{const r=R.domElement.requestPointerLock();r&&r.catch&&r.catch(()=>{})}catch(_){}}}
 function pause(sub){if(mode!='game')return;tab=sub?'settings':'pause';if(sub)stab=sub;set('paused');dirty=true;document.exitPointerLock&&document.exitPointerLock()}
