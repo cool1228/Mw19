@@ -70,6 +70,7 @@ function guard(dt,il){if(P.y-prev.y>.35){P.y=prev.y;vel.y=Math.min(vel.y,0)}vel.
   if(P.distanceTo(anchor)<.15&&(!grounded||il>.05&&headBlocked()))stuckT+=dt;else{stuckT=0;anchor.copy(P)}
   if(stuckT>.75&&safeAt){P.copy(safeAt);vel.set(0,0,0);slide=0;boost=0;crouch=false;stuckT=0}
   if((safeT+=dt)>.5&&grounded&&slide<=0&&!headBlocked()){safeT=0;safeAt=(safeAt||V(0,0,0)).copy(P)}}
+window.refreshTac=()=>tacE=1;
 function step(dt){
   let ix=(keys.KeyD?1:0)-(keys.KeyA?1:0)+stick.x,iy=(keys.KeyW?1:0)-(keys.KeyS?1:0)+stick.y;
   const il=Math.hypot(ix,iy);if(il>1){ix/=il;iy/=il}
