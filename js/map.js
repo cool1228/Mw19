@@ -29,8 +29,37 @@ function cast(rc,out){const o=rc.ray.origin,d=rc.ray.direction;let dist=rc.far,f
     if(tx<tz){entry=tx;tx+=dx;x+=sx}else{entry=tz;tz+=dz;z+=sz}if(entry==Infinity)break}
   if(obj)out.push({distance:dist,point:best.clone(),object:obj,face})}
 M.ready=list=>{build(list);list.forEach((m,i)=>m.raycast=i?()=>{}:cast)};
-M.near=P=>{const out=big.slice();for(let x=Math.floor((P.x-.6)/CELL);x<=Math.floor((P.x+.6)/CELL);x++)for(let z=Math.floor((P.z-.6)/CELL);z<=Math.floor((P.z+.6)/CELL);z++){
-  const k=x+','+z;let c=cache[k];if(!c){const g=grid.get(k)||[];c=cache[k]=[];for(let i=0;i<g.length;i+=2)c.push({tri:tri(g[i],g[i+1],new THREE.Triangle())})}for(const t of c)out.push(t)}return out};
+// Each nearby triangle is prepared once, with its box and normal, so a physics tick only touches what is in reach
+const made=new Map();let stamp=0;
+const prep=t=>{const n=t.getNormal(new THREE.Vector3()),v=[t.a,t.b,t.c],lo=k=>Math.min(...v.map(p=>p[k])),hi=k=>Math.max(...v.map(p=>p[k]));return{tri:t,n,x0:lo('x'),x1:hi('x'),y0:lo('y'),y1:hi('y'),z0:lo('z'),z1:hi('z'),s:0}};
+let bigP;
+M.near=P=>{const out=[];stamp++;const R=.65,take=e=>{if(e.s!==stamp){e.s=stamp;if(e.x0<=P.x+R&&e.x1>=P.x-R&&e.z0<=P.z+R&&e.z1>=P.z-R&&e.y1>=P.y-1&&e.y0<=P.y+2.4)out.push(e)}};
+  for(const e of bigP||(bigP=big.map(b=>prep(b.tri))))take(e);
+  for(let x=Math.floor((P.x-R)/CELL);x<=Math.floor((P.x+R)/CELL);x++)for(let z=Math.floor((P.z-R)/CELL);z<=Math.floor((P.z+R)/CELL);z++){
+    const k=x+','+z;let c=cache[k];if(!c){const g=grid.get(k)||[];c=cache[k]=[];for(let i=0;i<g.length;i+=2){const id=g[i]*1e7+g[i+1];let e=made.get(id);if(!e)made.set(id,e=prep(tri(g[i],g[i+1],new THREE.Triangle())));c.push(e)}}
+    for(const e of c)take(e)}
+  return out};
+// Walking: the body only collides sideways and overhead, and the feet follow the floor at a limited speed.
+// Anything up to STEP high is climbed like a ramp, and no contact can throw the player upward.
+const STEP=.5,RAD=.35,c=new THREE.Vector3(),q=new THREE.Vector3(),n=new THREE.Vector3();
+function floorAt(list,x,z,lo,hi){let best=null;for(const e of list){if(Math.abs(e.n.y)<.65||x<e.x0||x>e.x1||z<e.z0||z>e.z1||e.y1<lo||e.y0>hi)continue;
+  const{a,b,c:d}=e.tri,det=(b.z-d.z)*(a.x-d.x)+(d.x-b.x)*(a.z-d.z);if(Math.abs(det)<1e-9)continue;
+  const u=((b.z-d.z)*(x-d.x)+(d.x-b.x)*(z-d.z))/det,v=((d.z-a.z)*(x-d.x)+(a.x-d.x)*(z-d.z))/det,w=1-u-v;if(u<-.001||v<-.001||w<-.001)continue;
+  const y=u*a.y+v*b.y+w*d.y;if(y>=lo&&y<=hi&&(best===null||y>best))best=y}return best}
+M.walk=(P,vel,height,was,dt)=>{
+  const list=M.near(P);
+  for(const h of[STEP+RAD,height/2,height-RAD]){if(h<STEP+RAD-.001)continue;for(const e of list){
+    c.set(P.x,P.y+h,P.z);if(e.y1<c.y-RAD||e.y0>c.y+RAD)continue;e.tri.closestPointToPoint(c,q);n.subVectors(c,q);const d=n.length();
+    if(d>=RAD||d<1e-6)continue;n.divideScalar(d);if(n.y>.65)continue;
+    if(n.y<-.65&&vel.y>0){P.y-=Math.min(RAD-d,.1);vel.y=0;continue}
+    n.y=0;if(n.lengthSq()<.01)continue;n.normalize();P.addScaledVector(n,Math.min(RAD-d,.15));const v=vel.dot(n);if(v<0)vel.addScaledVector(n,-v)}}
+  const rising=vel.y>.01,walking=was&&!rising,lo=P.y-(walking?.45:.02),hi=P.y+(walking?STEP:rising?.05:.3);
+  let floor=null;for(const[x,z]of[[0,0],[.22,0],[-.22,0],[0,.22],[0,-.22]]){const y=floorAt(list,P.x+x,P.z+z,lo,hi);if(y!==null&&(floor===null||y>floor))floor=y}
+  if(floor===null)return false;
+  const sp=Math.hypot(vel.x,vel.z);let target=floor;
+  if(walking&&sp>.5){let sum=floor,k=1;for(const o of[-.3,.3]){const y=floorAt(list,P.x+vel.x/sp*o,P.z+vel.z/sp*o,floor-.35,floor+.35);if(y!==null){sum+=y;k++}}target=sum/k}
+  if(!walking){P.y=Math.max(P.y,target);vel.y=0;return true}
+  P.y+=Math.max(-8*dt,Math.min(Math.max(2.5,sp*1.1)*dt,target-P.y));vel.y=0;return true};
 M.all=function*(){const t=new THREE.Triangle(),v={tri:t};for(let m=0;m<meshes.length;m++){const n=meshes[m].geometry.attributes.position.count;for(let i=0;i<n;i+=3){tri(m,i,t);yield v}}};
 // switch lives in the lobby only; changing map reloads the game
 setInterval(()=>{for(const f of document.querySelectorAll('iframe')){try{const d=f.contentDocument;if(!d||!d.body||d.getElementById('map-switch'))continue;

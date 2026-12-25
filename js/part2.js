@@ -29,9 +29,8 @@ function royalGeo(d){const buf=x=>Uint8Array.from(atob(x),c=>c.charCodeAt(0)).bu
 function attachBody(model){model.updateMatrixWorld(true);model.traverse(o=>{if(o.isSkinnedMesh)o.visible=false});
   const d=ROYAL.body,bones=d.bones.map(n=>model.getObjectByName(n)),body=new T.SkinnedMesh(royalGeo(d),new T.MeshLambertMaterial({color:0xff5604,emissive:0x2a0e00,skinning:true}));
   body.frustumCulled=false;model.add(body);body.updateMatrixWorld(true);body.bind(new T.Skeleton(bones));
-  const c=ROYAL.crown,tex=new T.TextureLoader().load(c.tex);tex.flipY=false;tex.encoding=T.sRGBEncoding;
-  const g=royalGeo(c),head=model.getObjectByName('Head');g.applyMatrix4(head.matrixWorld.clone().invert());
-  const crown=new T.Mesh(g,new T.MeshStandardMaterial({map:tex,metalness:.3,roughness:.45,side:T.DoubleSide}));crown.frustumCulled=false;head.add(crown)}
+  // no crown; scaled so the head itself stands at 6'0" (1.83 m), like the 1.82 m dummies
+  model.scale.setScalar(1.042)}
 // first-person arms: same skeleton and clips as before, new mesh
 function fitArms(src){const old=[];src.traverse(o=>{if(o.isSkinnedMesh&&/Nero/.test(o.material.name))old.push(o)});
   const b=old[0],mat=new T.MeshPhysicalMaterial({color:0xc43200,metalness:.2,roughness:.36,skinning:true,side:T.DoubleSide});mat.name='royal_arms';

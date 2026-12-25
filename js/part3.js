@@ -50,17 +50,18 @@ addEventListener('pointerup',up);addEventListener('pointercancel',up);addEventLi
 // collision: three spheres up a capsule against every map triangle (map is tiny)
 const stepRay=new T.Raycaster();
 function collide(){
+  if(MAP.on){const on=MAP.walk(P,vel,height,grounded,STEP);pushDummies();return on}
   const r=.35;let hit=false,step=null;const vy=Math.max(vel.y,0),sp=Math.hypot(vel.x,vel.z);
   if(grounded&&vel.y<=.01&&sp>.5){stepRay.set(V(P.x+vel.x/sp*.45,P.y+.6,P.z+vel.z/sp*.45),V(0,-1,0));stepRay.far=.6;const h=stepRay.intersectObjects(mapMeshes)[0];
     if(h&&Math.abs(h.face.normal.y)>.7&&h.point.y-P.y>.04&&h.point.y-P.y<.5){step=h.point.y;P.y+=Math.min(step-P.y,Math.max(.012,(step-P.y)*.12));vel.y=0;hit=true}}
-  for(const h of[r,height/2,height-r])for(const t of MAP.on?MAP.near(P):tris){
+  for(const h of[r,height/2,height-r])for(const t of tris){
     c.set(P.x,P.y+h,P.z);t.tri.closestPointToPoint(c,q);n.subVectors(c,q);const d=n.length();
     if(d>=r||d<1e-6||(step!==null&&h==r&&q.y<=step+.03))continue;n.divideScalar(d);
     if(n.y>.65&&h==r){P.y+=(r-d)/n.y;hit=true;if(vel.y<0)vel.y=0}
     else{P.addScaledVector(n,r-d);const v=vel.dot(n);if(v<0)vel.addScaledVector(n,-v)}}
   if(vel.y>vy)vel.y=vy;
-  for(const d of dummies){if(d.hp<=0)continue;const x=P.x-d.x,z=P.z-d.z,l=Math.hypot(x,z);if(l<.7&&l>0&&P.y<d.y+1.8){P.x=d.x+x/l*.7;P.z=d.z+z/l*.7}}
-  return hit}
+  pushDummies();return hit}
+function pushDummies(){for(const d of dummies){if(d.hp<=0)continue;const x=P.x-d.x,z=P.z-d.z,l=Math.hypot(x,z);if(l<.7&&l>0&&P.y<d.y+1.8){P.x=d.x+x/l*.7;P.z=d.z+z/l*.7}}}
 function headBlocked(){for(const h of[1.1,1.45]){c.set(P.x,P.y+h,P.z);for(const t of MAP.on?MAP.near(P):tris){t.tri.closestPointToPoint(c,q);if(q.distanceTo(c)<.33)return true}}return false}
 
 function step(dt){
@@ -140,7 +141,7 @@ function animate(dt){
   for(const h of head)h.scale.setScalar(third?1:.001);model.updateMatrixWorld(true);GUN.pose()}
 
 const ray=new T.Raycaster();let bob=0,last=0,fps=60;
-const STEP=1/120,prev=V(0,0,0),RP=V(0,0,0);let acc=0,nextF=0,hudT=0;
+const STEP=1/120,prev=V(0,0,0),RP=V(0,0,0);let acc=0,nextF=0,hudT=0,smoothY=0;
 function frame(t){
   requestAnimationFrame(frame);
   if(cap){if(t<nextF-2)return;nextF=Math.max(nextF+1000/cap,t)}
@@ -148,6 +149,8 @@ function frame(t){
   if(window.UI&&UI.frame(t)){acc=0;return}
   acc+=dt;while(acc>=STEP){prev.copy(P);step(STEP);acc-=STEP}
   RP.lerpVectors(prev,P,acc/STEP);
+  // a light filter on height only, so single stair edges never reach the camera
+  if(MAP.on&&grounded&&Math.abs(RP.y-smoothY)<.5)smoothY+=(RP.y-smoothY)*(1-Math.exp(-22*dt));else smoothY=RP.y;RP.y=smoothY;
   GUN.update(dt);animate(dt);
   const sp=Math.hypot(vel.x,vel.z);
   if(grounded&&slide<=0)bob+=dt*sp*1.7;const b=grounded&&slide<=0?Math.sin(phase*Math.PI*4)*Math.min(sp,10)*.0024:0;
@@ -187,7 +190,7 @@ const lam=(m,col)=>new T.MeshLambertMaterial({map:m&&m.map||null,color:col!==und
 })().catch(e=>{$('help').textContent='Could not load: '+e.message;console.error(e)});
 // ===== Graphics presets =====
 const GFX=(()=>{
-const P={Low:{pr:1,sh:0,ao:0,hi:0},Medium:{pr:1.5,sh:0,ao:6,hi:0},High:{pr:2,sh:1024,ao:8,hi:1},Ultra:{pr:3,sh:2048,ao:12,hi:1}};
+const P={Low:{pr:1,sh:0,ao:0,hi:0,rf:0},Medium:{pr:1.5,sh:1024,ao:6,hi:0,rf:0},High:{pr:2,sh:1024,ao:8,hi:1,rf:512},Ultra:{pr:3,sh:2048,ao:12,hi:1,rf:1024}};
 let name=matchMedia('(pointer:coarse)').matches?'Medium':'High';try{const s=localStorage.getItem('gfx');if(P[s])name=s}catch(_){}
 // filmic curve + colour grade in the material shaders, so there is no extra render pass
 T.ShaderChunk.tonemapping_pars_fragment=T.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }',
@@ -195,30 +198,31 @@ T.ShaderChunk.tonemapping_pars_fragment=T.ShaderChunk.tonemapping_pars_fragment.
   vec3 c=clamp((color*(2.51*color+0.03))/(color*(2.43*color+0.59)+0.14),0.0,1.0);
   float l=dot(c,vec3(0.2126,0.7152,0.0722)); c=mix(vec3(l),c,1.07);
   c*=mix(vec3(0.96,0.99,1.04),vec3(1.03,1.0,0.96),smoothstep(0.1,0.75,l)); return c; }`);
-let sun,hemi,sky,hmap,U,ready=false,crown;
+let sun,hemi,sky,hmap,U,ready=false,crown,sea=null,shadowKey='',tick=0;
 const noise=(()=>{const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d'),d=g.createImageData(256,256);let s=7;
   for(let i=0;i<d.data.length;i+=4){s=s*16807%2147483647;const v=190+s%66;d.data[i]=d.data[i+1]=d.data[i+2]=v;d.data[i+3]=255}g.putImageData(d,0,0);
   const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(3,3);return t})();
 // top-down height map of the arena, used for cheap ambient occlusion
 const Q=()=>{const q={...P[name]},c=SET.C,o=(v,on,off,cur)=>v=='On'?on:v=='Off'?off:cur;q.sh=o(c.shadows,q.sh||1024,0,q.sh);q.ao=o(c.reflect&&c.ao,q.ao||8,0,q.ao);q.hi=o(c.reflect,1,0,q.hi);return q};
-function heights(){const N=256,box=new T.Box3();for(const m of mapMeshes)box.expandByObject(m);
+function heights(){const N=MAP.on?512:256,box=new T.Box3();for(const m of mapMeshes)if(m!==sea)box.expandByObject(m); // the ocean would stretch the map over 1.1 km
   const x0=box.min.x,z0=box.min.z,w=box.max.x-x0,d=box.max.z-z0,y0=box.min.y,hh=box.max.y-y0||1,H=new Float32Array(N*N).fill(y0),n=V(0,0,0),b=V(0,0,0),p=V(0,0,0);
   for(const{tri}of MAP.on?MAP.all():tris){tri.getNormal(n);if(Math.abs(n.y)<.5)continue;const q=[tri.a,tri.b,tri.c],xs=q.map(v=>(v.x-x0)/w*N),zs=q.map(v=>(v.z-z0)/d*N);
     for(let j=Math.max(0,Math.floor(Math.min(...zs)));j<=Math.min(N-1,Math.max(...zs));j++)for(let i=Math.max(0,Math.floor(Math.min(...xs)));i<=Math.min(N-1,Math.max(...xs));i++){
       p.set(x0+(i+.5)/N*w,tri.a.y,z0+(j+.5)/N*d);p.y=tri.a.y-(n.x*(p.x-tri.a.x)+n.z*(p.z-tri.a.z))/n.y;tri.getBarycoord(p,b);if(b.x>=-.01&&b.y>=-.01&&b.z>=-.01)H[j*N+i]=Math.max(H[j*N+i],p.y)}}
-  const px=new Uint8Array(N*N*4);H.forEach((h,i)=>{px[i*4]=(h-y0)/hh*255;px[i*4+3]=255});
+  const px=new Uint8Array(N*N*4);H.forEach((h,i)=>{const v=Math.max(0,Math.min(65535,Math.round((h-y0)/hh*65535)));px[i*4]=v>>8;px[i*4+1]=v&255;px[i*4+3]=255});
   const t=new T.DataTexture(px,N,N,T.RGBAFormat);t.magFilter=t.minFilter=T.LinearFilter;t.needsUpdate=true;hmap=t;U={hMap:{value:t},hBox:{value:new T.Vector4(x0,z0,w,d)},hY:{value:new T.Vector2(y0,hh)}}}
-function mapShader(m){m.onBeforeCompile=s=>{const ao=Q().ao;if(!ao)return;Object.assign(s.uniforms,U);
+function mapShader(m){m.onBeforeCompile=s=>{const ao=Q().ao;if(!ao)return;Object.assign(s.uniforms,U);if(sea)s.uniforms.uT=WATER.time;
   s.vertexShader='varying vec3 wP,wN;\n'+s.vertexShader.replace('#include <fog_vertex>','#include <fog_vertex>\n wP=(modelMatrix*vec4(transformed,1.0)).xyz; wN=normalize(mat3(modelMatrix)*objectNormal);');
-  s.fragmentShader=`varying vec3 wP,wN; uniform sampler2D hMap; uniform vec4 hBox; uniform vec2 hY;
-   float hAt(vec2 p){return hY.x+texture2D(hMap,(p-hBox.xy)/hBox.zw).r*hY.y;}
+  s.fragmentShader=`${sea?'uniform float uT;'+WATER.glsl:''}\n   varying vec3 wP,wN; uniform sampler2D hMap; uniform vec4 hBox; uniform vec2 hY;
+   float hAt(vec2 p){vec2 h=texture2D(hMap,(p-hBox.xy)/hBox.zw).rg;return hY.x+(h.r+h.g/255.0)*hY.y;}
    float hsh(vec3 p){return fract(sin(dot(p,vec3(12.99,78.23,37.72)))*43758.55);}
    float vn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(mix(hsh(i),hsh(i+vec3(1,0,0)),f.x),mix(hsh(i+vec3(0,1,0)),hsh(i+vec3(1,1,0)),f.x),f.y),mix(mix(hsh(i+vec3(0,0,1)),hsh(i+vec3(1,0,1)),f.x),mix(hsh(i+vec3(0,1,1)),hsh(i+vec3(1,1,1)),f.x),f.y),f.z);}
   `+s.fragmentShader.replace('#include <tonemapping_fragment>',`{vec3 n=normalize(wN)*(gl_FrontFacing?1.0:-1.0);vec2 c=wP.xz+n.xz*0.45;float occ=0.0;
     for(int i=0;i<${ao};i++){float a=float(i)*6.2832/${ao}.0,r=mod(float(i),2.0)<0.5?0.4:0.9*(1.0-0.55*length(n.xz));occ+=clamp((hAt(c+vec2(cos(a),sin(a))*r)-wP.y-0.08)/0.7,0.0,1.0);}
     float k=1.0-0.55*occ/${ao}.0; k*=mix(1.0,mix(0.72,1.0,smoothstep(0.0,1.1,wP.y-hAt(c))),length(n.xz));
-    float g=vn(wP*1.3)*0.6+vn(wP*7.0)*0.4; gl_FragColor.rgb*=k*(0.9+0.2*g);}
-    #include <tonemapping_fragment>`)};m.customProgramCacheKey=()=>'ao'+Q().ao}
+    float g=vn(wP*1.3)*0.6+vn(wP*7.0)*0.4; gl_FragColor.rgb*=k*(0.9+0.2*g);
+    ${sea?'gl_FragColor.rgb+=vec3(0.35,0.55,0.55)*caustic(wP.xz+wP.y*0.3,uT)*smoothstep(1.8,0.5,wP.y);':''}}
+    #include <tonemapping_fragment>`)};m.customProgramCacheKey=()=>'ao'+Q().ao+(sea?'w':'')}
 function mats(){const q=Q(),v=GUN.vm;if(!v.vs)return;
   const set=m=>{m.envMapIntensity=q.hi?1.1:.7;m.metalness=m.userData.m0??(m.userData.m0=m.metalness);if(q.hi)m.metalness=Math.min(1,m.userData.m0+.2);
     m.roughness=m.userData.r0??(m.userData.r0=m.roughness);if(q.hi)m.roughness=m.userData.r0*.85;m.roughnessMap=q.hi?noise:null;m.needsUpdate=true};
@@ -227,19 +231,22 @@ function mats(){const q=Q(),v=GUN.vm;if(!v.vs)return;
 function apply(n){name=n;const q=Q();try{localStorage.setItem('gfx',n)}catch(_){}
   R.setPixelRatio(Math.min(devicePixelRatio,q.pr)*SET.C.res);size();
   R.shadowMap.enabled=!!q.sh;sun.castShadow=!!q.sh;if(q.sh){sun.shadow.mapSize.set(q.sh,q.sh);sun.shadow.map&&sun.shadow.map.dispose();sun.shadow.map=null}
+  R.shadowMap.autoUpdate=false;R.shadowMap.needsUpdate=true;shadowKey='';sea&&WATER.quality(q.rf);
   scene.traverse(o=>{if(o.material){o.material.needsUpdate=true}});mats();
   $('gfxp').querySelectorAll('button').forEach(b=>b.style.background=b.textContent==n?'#ffb02e':'#ffffff22')}
 function init(){const v=GUN.vm;
   R.toneMapping=T.CustomToneMapping;R.toneMappingExposure=1.0;R.shadowMap.type=T.PCFSoftShadowMap;
   scene.traverse(o=>{if(o.isHemisphereLight)hemi=o;else if(o.isDirectionalLight)sun=o});
   hemi.color.set(0xcfe0ff);hemi.groundColor.set(0x6a5340);hemi.intensity=.72;sun.color.set(0xffe9c8);sun.intensity=.95;
-  scene.add(sun.target);const c=sun.shadow.camera;c.left=c.bottom=-28;c.right=c.top=28;c.near=1;c.far=90;sun.shadow.bias=-.0004;sun.shadow.normalBias=.04;
+  scene.add(sun.target);const c=sun.shadow.camera;c.left=c.bottom=-28;c.right=c.top=28;c.near=1;c.far=130;sun.shadow.bias=-.0004;sun.shadow.normalBias=.04;
   scene.fog=new T.FogExp2(0xb4c4d2,.0065);
   sky=new T.Mesh(new T.SphereGeometry(200,24,12),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,fog:false,
     vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
     fragmentShader:'varying vec3 d;void main(){float h=max(normalize(d).y,0.0);gl_FragColor=vec4(mix(vec3(0.72,0.79,0.84),vec3(0.30,0.48,0.70),pow(h,0.6)),1.0);}'}));
   sky.renderOrder=-1;sky.frustumCulled=false;scene.add(sky);
-  heights();for(const m of mapMeshes){mapShader(m.material);m.castShadow=m.receiveShadow=true}
+  if(MAP.on)sea=mapMeshes.find(m=>{const b=new T.Box3().setFromObject(m);return b.max.x-b.min.x>900&&b.max.y-b.min.y<1})||null;
+  heights();for(const m of mapMeshes){if(m===sea)continue;mapShader(m.material);m.castShadow=m.receiveShadow=true}
+  if(sea)WATER.init(sea);
   for(const d of dummies)d.g.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true});
   v.vs.traverse(o=>{if(o.isHemisphereLight){o.intensity=.55;o.groundColor.set(0x4a3626)}else if(o.isDirectionalLight&&o.position.x==-1&&o.position.y==2){o.intensity=.8}});
   const b=document.createElement('div');b.className='b';b.id='gfx';b.textContent='GFX';document.body.appendChild(b);
@@ -251,8 +258,12 @@ function init(){const v=GUN.vm;
   model.children.forEach(o=>{if(o.isSkinnedMesh&&o.visible){o.material.color.set(0xd63a00);o.material.emissive.set(0x1c0700)}});
   ready=true;apply(name)}
 function frame(){if(!ready)return;sky.position.copy(cam.position);
-  const s=56/(Q().sh||1024),x=Math.round(cam.position.x/s)*s,z=Math.round(cam.position.z/s)*s;sun.target.position.set(x,0,z);sun.position.set(x+14,32,z+22);
-  model.traverse(o=>{if(o.isMesh)o.castShadow=third});const w=GUN.vm.world;w&&w.traverse(o=>{if(o.isMesh&&o.material.blending!=T.AdditiveBlending)o.castShadow=third})}
+  // the shadow map is redrawn only when something it shows has moved, which keeps soft shadows affordable
+  const x=Math.round(cam.position.x/4)*4,y=Math.round((cam.position.y-1.6)/4)*4,z=Math.round(cam.position.z/4)*4;sun.target.position.set(x,y,z);sun.position.set(x+18,y+42,z+29);
+  model.traverse(o=>{if(o.isMesh)o.castShadow=third});const w=GUN.vm.world;w&&w.traverse(o=>{if(o.isMesh&&o.material.blending!=T.AdditiveBlending)o.castShadow=third});
+  const key=[x,y,z,third].join(),moving=dummies.some(d=>Math.abs(d.g.rotation.x)>.01&&Math.abs(d.g.rotation.x+1.5)>.01);
+  if(key!==shadowKey||((third||moving)&&++tick%2==0)){shadowKey=key;R.shadowMap.needsUpdate=true}
+  sea&&WATER.render()}
 const wait=setInterval(()=>{if(window.__ok&&GUN.ready){clearInterval(wait);init()}},100);
 return{frame,mats,apply,get name(){return name}}})();
 window.__gfx=GFX;

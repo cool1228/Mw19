@@ -78,7 +78,7 @@ function pause(){const royal=[...document.querySelectorAll('.panel button.card')
   let card=document.getElementById('aray-pause');
   if(!card){card=document.createElement('button');card.id='aray-pause';card.className='card';card.addEventListener('click',e=>{e.stopPropagation();set(true)});royal.addEventListener('click',()=>set(false));royal.after(card)}
   for(const[el,name,sel]of[[card,'Aray',on],[royal,'Royal',!on]]){el.classList.toggle('sel',sel);const h=name+(sel?'<i>✓ Equipped</i>':'');if(el.dataset.h!==h){el.dataset.h=h;el.innerHTML=h}}
-  const panel=royal.closest('.panel');text(panel.querySelector('h2'),on?'Aray':'Royal');text(panel.querySelector('.note'),on?'Aray · model by Lisara_VT. First-person arms match.':'Golden-orange bodysuit and crown. First-person arms match.')}
+  const panel=royal.closest('.panel');text(panel.querySelector('h2'),on?'Aray':'Royal');text(panel.querySelector('.note'),on?'Aray · model by Lisara_VT. First-person arms match.':'Golden-orange bodysuit. First-person arms match.')}
 function sync(){pause();for(const f of document.querySelectorAll('iframe')){try{const d=f.contentDocument;if(!d)continue;
   preview(f);
   text(d.getElementById('oname'),on?'Aray':'Royal');
