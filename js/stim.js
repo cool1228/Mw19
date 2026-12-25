@@ -1,6 +1,6 @@
 // Tactical Stim: state, HUD, and a left-arm IK animation on the existing viewmodel
 window.STIM=(()=>{
-const DUR=1.85,HIT=1.02,BOOST=4,HEAL=50,MAXHP=100;
+const DUR=1.8,HIT=.95,BOOST=4,HEAL=50,MAXHP=100;
 let t=-1,charges=2,hp=MAXHP,boost=0,item;
 const css=document.createElement('style');css.textContent='#stimfx{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 62%,rgba(60,230,190,.32))}#stimhud{position:fixed;right:calc(14px + env(safe-area-inset-right,0px));bottom:calc(64px + env(safe-area-inset-bottom,0px));text-align:right;pointer-events:none;font:600 14px Saira,sans-serif;color:#fff;text-shadow:0 1px 3px #000}';
 document.head.appendChild(css);
@@ -17,14 +17,14 @@ new THREE.GLTFLoader().load('js/stim.glb',g=>{const T=THREE,m=g.scene;m.updateMa
   inside=m.getObjectByName('inside');rest=inside.position.clone();delta=inside.parent.worldToLocal(mid.clone().addScaledVector(dir,len*.1)).sub(inside.parent.worldToLocal(mid.clone()));
   m.traverse(o=>{if(o.isMesh){o.material.envMapIntensity=.35;o.frustumCulled=false}});
   const shift=new T.Group(),turn=new T.Group();shift.position.copy(mid).negate();shift.add(m);turn.add(shift);turn.quaternion.setFromUnitVectors(dir,new T.Vector3(1,0,0));
-  model=new T.Group();model.add(turn);model.scale.setScalar(.2/len)},undefined,e=>console.warn('stim model missing',e));
+  model=new T.Group();model.add(turn);model.scale.setScalar(.24/len)},undefined,e=>console.warn('stim model missing',e));
 function make(scene){item=new THREE.Group();item.add(model);scene.add(item)}
 // synthesized cues: pouch, cap, jab, hiss, breath
 let ac;const CUES=[[.28,'bandpass',900,.16,.25],[.66,'highpass',3500,.03,.7],[HIT,'lowpass',500,.09,1],[HIT+.04,'highpass',5000,.42,.35],[1.45,'bandpass',600,.38,.18]];
 function cue([,type,freq,dur,vol]){try{ac=ac||new AudioContext();ac.resume();const b=ac.createBuffer(1,ac.sampleRate*dur,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.min(1,i/200)*Math.pow(1-i/d.length,2);
   const n=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();n.buffer=b;f.type=type;f.frequency.value=freq;g.gain.value=vol*(window.SET?SET.C.vMaster*SET.C.vWeapon:.5);n.connect(f);f.connect(g);g.connect(ac.destination);n.start()}catch(_){}}
 // time, hand position in camera space (null = on the weapon), needle direction
-const UP=[.45,.85,-.25],IN=[.35,-.45,.82],KEYS=[[0,null,UP],[.3,[-.19,-.36,-.3],UP],[.62,[-.1,-.1,-.33],UP],[.88,[-.11,-.085,-.35],[.6,.2,.3]],[HIT,[-.05,-.16,-.23],IN],[1.34,[-.05,-.167,-.228],IN],[1.62,[-.19,-.38,-.29],UP],[DUR,null,UP]];
+const UP=[.1,1,.1],KEYS=[[0,null,UP],[.22,[-.2,-.3,-.32],UP],[.45,[-.1,-.08,-.3],UP],[.66,[-.07,-.09,-.3],[.45,.9,0]],[.9,[-.09,-.14,-.27],[.2,1,.15]],[1.35,[-.09,-.152,-.268],[.2,1,.15]],[1.55,[-.21,-.34,-.3],UP],[DUR,null,UP]];
 const smooth=u=>u*u*(3-2*u),clamp=u=>Math.max(0,Math.min(1,u));
 const wp=o=>o.getWorldPosition(new THREE.Vector3());
 // left arm IK with a natural wrist: the twist is shared with the forearm and limited
@@ -34,7 +34,7 @@ function reach(scene,A,target,dir,w){const T=THREE,low=A.tip.parent,up=A.up,hand
   const turn=(bone,q)=>{const own=bone.getWorldQuaternion(new T.Quaternion()),par=bone.parent.getWorldQuaternion(new T.Quaternion()).invert();bone.quaternion.copy(par.multiply(q).multiply(own));bone.updateMatrixWorld(true)};
   const swing=(bone,from,to)=>turn(bone,new T.Quaternion().setFromUnitVectors(from.normalize(),to.normalize()));
   const S=wp(up),E=wp(low),H=wp(hand),l1=S.distanceTo(E),l2=E.distanceTo(H),to=target.clone().sub(S),d=Math.max(Math.abs(l1-l2)+.001,Math.min(to.length(),(l1+l2)*.995));to.normalize();
-  const x=(l1*l1-l2*l2+d*d)/(2*d),pole=new T.Vector3(-.6,-1,.2);pole.addScaledVector(to,-pole.dot(to)).normalize();
+  const x=(l1*l1-l2*l2+d*d)/(2*d),pole=new T.Vector3(.6*A.side,-1,.2);pole.addScaledVector(to,-pole.dot(to)).normalize();
   const E2=S.clone().addScaledVector(to,x).addScaledVector(pole,Math.sqrt(Math.max(0,l1*l1-x*x))),T2=S.clone().addScaledVector(to,d);
   swing(up,E.clone().sub(S),E2.clone().sub(S));swing(low,wp(hand).sub(wp(low)),T2.sub(wp(low)));
   const basis=(f,p)=>{const X=f.clone().normalize(),Y=p.clone().addScaledVector(X,-p.dot(X)).normalize();return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(X,Y,X.clone().cross(Y)))};
@@ -46,15 +46,15 @@ function reach(scene,A,target,dir,w){const T=THREE,low=A.tip.parent,up=A.up,hand
   turn(low,new T.Quaternion().slerp(tw,.6*w));turn(hand,new T.Quaternion().slerp(bd,w).multiply(new T.Quaternion().slerp(tw,.4*w)));
   return{undo,hand,mid,idx,pky}}
 function pose(scene,root,arms){const T=THREE,A=arms.find(a=>a.side<0);if(item)item.visible=false;if(t<0||!A||!model)return null;if(!item)make(scene);
-  const down=smooth(clamp(t/.28))*smooth(clamp((DUR-t)/.35));root.position.y-=.045*down;root.rotation.z-=.1*down;scene.updateMatrixWorld(true);
+  const down=smooth(clamp(t/.28))*smooth(clamp((DUR-t)/.35));root.position.y-=.12*down;root.position.x+=.04*down;root.rotation.z-=.1*down;scene.updateMatrixWorld(true);
   const V3=a=>new T.Vector3(...a);
-  let i=1;while(i<KEYS.length-1&&t>KEYS[i][0])i++;const a=KEYS[i-1],b=KEYS[i],v=clamp((t-a[0])/(b[0]-a[0])),u=b[0]==HIT?v*v*v:smooth(v);
+  let i=1;while(i<KEYS.length-1&&t>KEYS[i][0])i++;const a=KEYS[i-1],b=KEYS[i],v=clamp((t-a[0])/(b[0]-a[0])),u=b[0]==HIT?v*v:smooth(v);
   const H=wp(A.tip),target=(a[1]?V3(a[1]):H.clone()).lerp(b[1]?V3(b[1]):H.clone(),u),w=a[1]&&b[1]?1:a[1]?1-u:u;
   const dir=V3(a[2]).lerp(V3(b[2]),u).normalize();
   const r=reach(scene,A,target,dir,w);if(!r)return null;const{undo,hand,mid,idx,pky}=r;
   if(t>.28&&t<1.66){const hp0=wp(hand),m=wp(mid),palm=wp(pky).sub(wp(idx)).cross(m.clone().sub(hp0)).normalize();
     item.visible=true;item.position.copy(hp0).lerp(m,.85).addScaledVector(palm,.022);
-    item.quaternion.setFromAxisAngle(dir,2.6*(1-smooth(clamp((t-.32)/.42)))).multiply(new T.Quaternion().setFromUnitVectors(new T.Vector3(1,0,0),dir));
+    item.quaternion.setFromAxisAngle(dir,1.8*(1-smooth(clamp((t-.25)/.35)))).multiply(new T.Quaternion().setFromUnitVectors(new T.Vector3(1,0,0),dir));
     inside.position.copy(rest).addScaledVector(delta,smooth(clamp((t-HIT)/.2)))}
   return undo}
 let firing=false;

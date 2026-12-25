@@ -10,35 +10,48 @@ new THREE.GLTFLoader().load('js/knife.glb',g=>{const T=THREE,m=g.scene;m.updateM
   const shift=new T.Group(),turn=new T.Group();shift.position.copy(mid).negate();shift.add(m);turn.add(shift);
   // long axis of the model onto +X, blade first
   turn.quaternion.setFromUnitVectors(s.z>=s.x&&s.z>=s.y?new T.Vector3(0,0,TIP):s.y>=s.x?new T.Vector3(0,TIP,0):new T.Vector3(TIP,0,0),new T.Vector3(1,0,0));
-  proto=new T.Group();proto.add(turn);proto.scale.setScalar(.26/Math.max(s.x,s.y,s.z))},undefined,e=>console.warn('knife model missing',e));
-const X=()=>new THREE.Vector3(1,0,0),ray=new THREE.Raycaster();
-function make(pos,vel){const m=proto.clone(),g=new THREE.Group();g.add(m);g.position.copy(pos);scene.add(g);const k={g,vel,spin:0};knives.push(k);return k}
+  const flat=new T.Group();flat.add(turn);const sz=new T.Box3().setFromObject(flat).getSize(new T.Vector3());if(sz.z<sz.y)flat.rotation.x=Math.PI/2;proto=new T.Group();proto.add(flat);proto.scale.setScalar(.26/Math.max(s.x,s.y,s.z))},undefined,e=>console.warn('knife model missing',e));
+const X=()=>new THREE.Vector3(1,0,0),V=a=>new THREE.Vector3(...a),ray=new THREE.Raycaster();
+function make(pos,vel){const g=new THREE.Group(),m=proto.clone(),
+  glow=new THREE.Mesh(new THREE.RingGeometry(.3,.38,32),new THREE.MeshBasicMaterial({color:0xffb02e,transparent:true,opacity:.85,side:THREE.DoubleSide,depthWrite:false}));
+  glow.rotation.x=-Math.PI/2;glow.visible=false;m.scale.multiplyScalar(1.9);g.add(m,glow);g.position.copy(pos);scene.add(g);const k={g,m,glow,vel,spin:0,killed:false};knives.push(k);if(!vel)rest(k,pos);return k}
+function rest(k,p){k.vel=null;k.g.position.set(p.x,p.y+.03,p.z);k.g.rotation.set(0,Math.random()*6.28,0);k.m.quaternion.identity();k.glow.visible=true}
 function use(){if(t>=0||held<=0||!proto||STIM.busy||window.UI&&UI.mode!='game')return;held--;t=0;show()}
-function launch(){const d=cam.getWorldDirection(new THREE.Vector3()),k=make(cam.position.clone().addScaledVector(d,.5),d.clone().multiplyScalar(34));k.g.quaternion.setFromUnitVectors(X(),d);k.side=new THREE.Vector3(0,1,0).cross(d).normalize()}
-const floor=p=>{ray.set(p.clone().setY(p.y+.5),new THREE.Vector3(0,-1,0));ray.far=8;const h=ray.intersectObjects(mapMeshes)[0];return h?h.point.y:p.y};
-function fly(k,dt){const a=k.g.position.clone();k.vel.y-=9*dt;const b=a.clone().addScaledVector(k.vel,dt),step=b.clone().sub(a),len=step.length(),dir=step.clone().normalize();
-  ray.set(a,dir);ray.far=len;const wall=ray.intersectObjects(mapMeshes)[0],end=wall?wall.distance/len:1;
-  for(const d of dummies){if(d.hp<=0)continue;for(let i=0;i<=6;i++){const p=a.clone().addScaledVector(step,end*i/6);
-    if(Math.hypot(p.x-d.x,p.z-d.z)<.4&&p.y>d.y&&p.y<d.y+1.85){d.hp=0;d.down=3;say('THROWING KNIFE KILL');k.vel=null;k.g.position.set(d.x,d.y+.06,d.z);k.g.rotation.set(0,Math.random()*6,0);return}}}
-  if(wall){k.vel=null;k.g.position.copy(wall.point).addScaledVector(dir,-.08);k.g.quaternion.setFromUnitVectors(X(),dir);return}
-  k.g.position.copy(b);k.spin+=dt*22;k.g.children[0].quaternion.setFromAxisAngle(k.side.clone().applyQuaternion(k.g.quaternion.clone().invert()),k.spin)}
+function launch(){const d=cam.getWorldDirection(new THREE.Vector3()),k=make(cam.position.clone().addScaledVector(d,.6),d.clone().multiplyScalar(30));k.g.quaternion.setFromUnitVectors(X(),d)}
+const hitMap=(from,dir,far)=>{ray.set(from,dir);ray.near=0;ray.far=far;return ray.intersectObjects(mapMeshes)[0]};
+function fly(k,dt){const a=k.g.position.clone();k.vel.y-=14*dt;const step=k.vel.clone().multiplyScalar(dt),len=step.length();if(len<1e-5)return;const dir=step.clone().divideScalar(len),wall=hitMap(a,dir,len+.04);
+  if(!k.killed&&k.vel.length()>9)for(const d of dummies){if(d.hp<=0)continue;for(let i=0;i<=8;i++){const p=a.clone().addScaledVector(step,(wall?wall.distance/len:1)*i/8);
+    if(Math.hypot(p.x-d.x,p.z-d.z)<.45&&p.y>d.y&&p.y<d.y+1.85){d.hp=0;d.down=3;k.killed=true;say('THROWING KNIFE KILL');k.g.position.copy(p);k.vel.multiplyScalar(-.08);k.vel.y=2;return}}}
+  if(wall){const n=wall.face.normal.clone();if(!MAP.on)n.transformDirection(wall.object.matrixWorld);if(n.dot(dir)>0)n.negate();
+    k.g.position.copy(wall.point).addScaledVector(n,.05);const into=k.vel.dot(n);k.vel.addScaledVector(n,-1.45*into).multiplyScalar(n.y>.6?.55:.45);
+    if(Math.abs(into)>2&&window.SFX&&SFX.click)SFX.click();
+    if(n.y>.6&&k.vel.length()<1.8)rest(k,wall.point);return}
+  k.g.position.add(step);k.spin+=dt*(4+len/dt*.6);const side=new THREE.Vector3(0,1,0).cross(dir).normalize().applyQuaternion(k.g.quaternion.clone().invert());k.m.quaternion.setFromAxisAngle(side,k.spin)}
 function drop(k){scene.remove(k.g);knives.splice(knives.indexOf(k),1)}
 function tick(dt){if((noteT-=dt)<=0)note.textContent='';
-  if(spare&&proto&&mapMeshes.length){spare=false;const p=P.clone();p.x+=2.5;p.y=floor(p)+.06;make(p,null)}
-  if(t>=0){const was=t;t+=dt;if(was<.24&&t>=.24)launch();if(t>.55)t=-1}
-  for(const k of[...knives]){if(k.vel){k.g.children[0].quaternion.identity();fly(k,dt);if(k.vel){k.g.children[0].quaternion.setFromAxisAngle(k.side.clone().applyQuaternion(k.g.quaternion.clone().invert()),k.spin)}else k.g.children[0].quaternion.identity();if(k.g.position.y<-20)drop(k)}
-    else{const p=k.g.position;if(held<MAX&&Math.hypot(P.x-p.x,P.z-p.z)<1.5&&p.y>P.y-.8&&p.y<P.y+2.5){held++;show();say('+1 Throwing Knife');drop(k)}}}}
-const KEYS=[[0,null,[0,1,.2]],[.13,[-.17,-.03,-.3],[0,.9,.45]],[.24,[-.07,-.03,-.46],[.05,.2,-1]],[.36,[-.08,-.15,-.42],[.2,-.3,-1]],[.55,null,[0,0,-1]]];
-function pose(vs,root,arms){const T=THREE,A=arms.find(a=>a.side<0);if(!A||!proto)return null;
-  if(!view){view=proto.clone();vs.add(view)}vs.updateMatrixWorld(true);const H=A.tip.getWorldPosition(new T.Vector3()),V=a=>new T.Vector3(...a);
-  let i=1;while(i<KEYS.length-1&&t>KEYS[i][0])i++;const a=KEYS[i-1],b=KEYS[i],u=Math.max(0,Math.min(1,(t-a[0])/(b[0]-a[0])));
-  const target=(a[1]?V(a[1]):H.clone()).lerp(b[1]?V(b[1]):H,u),w=a[1]&&b[1]?1:a[1]?1-u:u,dir=V(a[2]).lerp(V(b[2]),u).normalize();
-  const r=STIM.reach(vs,A,target,dir,w);if(!r)return null;
-  view.visible=t<.24;view.position.copy(r.hand.getWorldPosition(new T.Vector3())).lerp(r.mid.getWorldPosition(new T.Vector3()),.9).addScaledVector(dir,.06);view.quaternion.setFromUnitVectors(X(),dir);
-  return r.undo}
+  if(spare&&proto&&mapMeshes.length){const h=hitMap(V([P.x+2.5,P.y+1.5,P.z]),V([0,-1,0]),8);spare=false;make(h?h.point:V([P.x+1,P.y,P.z]),null)}
+  if(t>=0){const was=t;t+=dt;if(was<.36&&t>=.36)launch();if(t>DUR)t=-1}
+  for(const k of[...knives]){if(k.vel){fly(k,dt);if(k.g.position.y<-20)drop(k)}
+    else{const p=k.g.position;k.glow.material.opacity=.6+.3*Math.sin(performance.now()*.006);
+      if(held<MAX&&Math.hypot(P.x-p.x,P.z-p.z)<1.4&&Math.abs(p.y-P.y)<1.6){held++;show();say('+1 Throwing Knife');drop(k)}}}}
+// right-hand throw, gun drops out of view, left arm clears the screen
+const DUR=1,UPK=[.1,1,-.2],KEYS=[[0,null,UPK],[.14,[.15,-.03,-.36],UPK],[.27,[.17,.03,-.29],[0,.7,.7]],[.37,[.06,-.05,-.48],[0,.15,-1]],[.5,[-.03,-.2,-.42],[-.2,-.5,-1]],[.7,[.1,-.4,-.3],UPK],[DUR,null,UPK]];
+const smooth=u=>u*u*(3-2*u),clamp=u=>Math.max(0,Math.min(1,u));
+function pose(vs,root,arms){const T=THREE,R=arms.find(a=>a.side>0),L=arms.find(a=>a.side<0);if(!R||!L||!proto)return null;
+  if(!view){view=proto.clone();view.scale.multiplyScalar(1.15);vs.add(view)}
+  const gunW=smooth(clamp(t/.1))*smooth(clamp((DUR-t)/.28));root.position.y-=.2*(t>.72?gunW:0);vs.updateMatrixWorld(true);
+  let i=1;while(i<KEYS.length-1&&t>KEYS[i][0])i++;const a=KEYS[i-1],b=KEYS[i],u=smooth(clamp((t-a[0])/(b[0]-a[0])));
+  const H=R.tip.getWorldPosition(new T.Vector3()),target=(a[1]?V(a[1]):H.clone()).lerp(b[1]?V(b[1]):H,u),w=a[1]&&b[1]?1:a[1]?1-u:u,dir=V(a[2]).lerp(V(b[2]),u).normalize();
+  const left=L.tip.getWorldPosition(new T.Vector3()),lr=STIM.reach(vs,L,left.lerp(V([-.24,-.4,-.3]),gunW),V([1,0,0]),0);
+  const r=STIM.reach(vs,R,target,dir,w);if(!r||!lr)return null;
+  view.visible=t>.08&&t<.36;view.position.copy(r.hand.getWorldPosition(new T.Vector3())).lerp(r.mid.getWorldPosition(new T.Vector3()),.9).addScaledVector(dir,.1);view.quaternion.setFromUnitVectors(X(),dir);
+  return[...lr.undo,...r.undo]}
+let hidden=false;
 const st=STIM.tick,sp=STIM.pose,sr=STIM.reset;
 STIM.tick=dt=>{st(dt);tick(dt)};
-STIM.pose=(vs,root,arms)=>{if(view)view.visible=false;const base=sp(vs,root,arms);return t>=0?pose(vs,root,arms):base};
+STIM.pose=(vs,root,arms)=>{if(view)view.visible=false;const hide=t>.08&&t<.72;
+  if(hide!=hidden){hidden=hide;root.traverse(o=>{if(o.isMesh&&o.userData.slot)o.visible=!hide})}
+  const base=sp(vs,root,arms);return t>=0?pose(vs,root,arms):base};
 STIM.reset=()=>{sr();held=1;t=-1;spare=true;for(const k of[...knives])drop(k);show()};
 addEventListener('keydown',e=>{if(!e.repeat&&window.SET&&SET.code(e)=='KeyE')use()});
 addEventListener('pointerdown',e=>{if(e.target.id=='knife')use()});
