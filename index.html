@@ -58,7 +58,7 @@ html body #pz{width:42px;height:42px;background:#131417c0;border:1px solid #ffff
 </style>
 </head><body><div id="loadbox" style="position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#0b0e11;color:#fff;font:600 14px system-ui;text-align:center;padding:24px"><div style="width:min(70vw,360px);height:8px;background:#ffffff22;border-radius:4px;overflow:hidden"><i style="display:block;height:100%;width:0;background:#f5b041"></i></div><p>Loading… 0%</p></div>
 <div id="help">Loading…</div><div id="rot">Turn your phone sideways</div><div id="dot"><i></i><i></i><i></i><i></i><b></b></div>
-<div class="b" id="fire">Fire</div><div class="b" id="ads">ADS</div><div class="b" id="rel">Reload</div><div class="b" id="skin">Skin</div><div class="b" id="wfov">FOV<br>90°</div><div class="b" id="insp">Inspect</div><div id="fovbox">FOV <input type="range" min="60" max="160" step="1" value="90"><span>90°</span></div><div class="b" id="tune">Tune</div><div id="panel"></div><div id="hit">✕</div>
+<div class="b" id="fire">Fire</div><div class="b" id="stim">Stim</div><div class="b" id="ads">ADS</div><div class="b" id="rel">Reload</div><div class="b" id="skin">Skin</div><div class="b" id="wfov">FOV<br>90°</div><div class="b" id="insp">Inspect</div><div id="fovbox">FOV <input type="range" min="60" max="160" step="1" value="90"><span>90°</span></div><div class="b" id="tune">Tune</div><div id="panel"></div><div id="hit">✕</div>
 <div id="hud"><div id="ammo"></div><span id="info"></span><div id="bar"><i id="tac"></i></div></div>
 <div id="st"></div><div id="kn"></div>
 <div class="b" id="J">Jump</div><div class="b" id="S">Slide</div><div class="b" id="R">Sprint</div><div class="b" id="V">View</div><div class="b" id="F">FPS<br>Max</div>
@@ -67,6 +67,8 @@ html body #pz{width:42px;height:42px;background:#131417c0;border:1px solid #ffff
 <script type="text/x-run" data-src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js" data-size="12000"></script>
 <script type="text/x-run" data-src="js/part1.js" data-size="783717"></script>
 <script type="text/x-run" data-src="js/aray.js" data-size="4825161"></script><script type="text/x-run" data-src="js/part2.js" data-size="9318427"></script>
+<script type="text/x-run" data-src="js/stim-data.js" data-size="60000"></script>
+<script type="text/x-run" data-src="js/stim.js" data-size="6000"></script>
 <script type="text/x-run" data-src="js/map.js" data-size="6000"></script><script type="text/x-run" data-src="js/water.js" data-size="4000"></script><script type="text/x-run" data-src="js/part3.js" data-size="2215522"></script>
 <script type="text/x-run" data-src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/GLTFExporter.js" data-size="70000"></script>
 <script type="text/x-run">
@@ -187,7 +189,7 @@ function kill(head){const d=document.createElement('div');d.textContent=`You ▸
 function fit(){R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();place();dirty=true}
 function set(m){SET.release();for(const k in keys)keys[k]=0;stick.x=stick.y=0;touchSprint=false;mode=m;window.UI.mode=m;
   document.body.classList.toggle('playing',m=='game');$('dot').style.display=m=='game'?'':'none';SFX.menu(m!='game');SET.wait=null;render()}
-function play(){borrow(false);gunPreview(false);P.set(...MAP.spawn);vel.set(0,0,0);yaw=2.36;pitch=0;third=false;slide=0;crouch=false;for(const d of dummies){d.hp=100;d.down=0;d.g.rotation.x=0}feed.innerHTML='';GUN.refill();resume()}
+function play(){window.STIM&&STIM.reset();borrow(false);gunPreview(false);P.set(...MAP.spawn);vel.set(0,0,0);yaw=2.36;pitch=0;third=false;slide=0;crouch=false;for(const d of dummies){d.hp=100;d.down=0;d.g.rotation.x=0}feed.innerHTML='';GUN.refill();resume()}
 function resume(){set('game');lock()}
 function lock(){if(!document.body.classList.contains('touch')&&!SET.getPad()){try{const r=R.domElement.requestPointerLock();r&&r.catch&&r.catch(()=>{})}catch(_){}}}
 function pause(sub){if(mode!='game')return;tab=sub?'settings':'pause';if(sub)stab=sub;set('paused');dirty=true;document.exitPointerLock&&document.exitPointerLock()}
@@ -257,7 +259,7 @@ root.addEventListener('wheel',e=>{if(e.target.closest('#drag'))zoom=Math.max(.6,
 
 // ---------- touch HUD layout ----------
 // id: [label, px from the right edge, px from the bottom, size]; negative x = from the left edge
-const BTN={fire:['Fire',60,150,76],ads:['ADS',140,218,62],rel:['Reload',226,66,54],J:['Jump',56,62,66],S:['Slide<br>Crouch',142,56,66],R:['Sprint',48,238,58],insp:['Inspect',-42,200,46],V:['View',40,318,44],stk:['Move',-110,96,110]};
+const BTN={fire:['Fire',60,150,76],ads:['ADS',140,218,62],rel:['Reload',226,66,54],J:['Jump',56,62,66],S:['Slide<br>Crouch',142,56,66],R:['Sprint',48,238,58],insp:['Inspect',-42,200,46],V:['View',40,318,44],stim:['Stim',228,150,54],stk:['Move',-110,96,110]};
 const probe=el('div');probe.style.cssText='position:fixed;visibility:hidden;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)';
 function safe(){const s=getComputedStyle(probe),n=k=>parseFloat(s['padding'+k])||0;return{l:n('Left')+6,r:innerWidth-n('Right')-6,t:n('Top')+6,b:innerHeight-Math.max(n('Bottom'),14)}}
 let spot={};
