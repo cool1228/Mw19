@@ -67,7 +67,6 @@ html body #pz{width:42px;height:42px;background:#131417c0;border:1px solid #ffff
 <script type="text/x-run" data-src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js" data-size="12000"></script>
 <script type="text/x-run" data-src="js/part1.js" data-size="783717"></script>
 <script type="text/x-run" data-src="js/aray.js" data-size="4825161"></script><script type="text/x-run" data-src="js/part2.js" data-size="9318427"></script>
-<script type="text/x-run" data-src="js/stim-data.js" data-size="60000"></script>
 <script type="text/x-run" data-src="js/stim.js" data-size="6000"></script>
 <script type="text/x-run" data-src="js/map.js" data-size="6000"></script><script type="text/x-run" data-src="js/water.js" data-size="4000"></script><script type="text/x-run" data-src="js/part3.js" data-size="2215522"></script>
 <script type="text/x-run" data-src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/GLTFExporter.js" data-size="70000"></script>
@@ -230,7 +229,7 @@ function render(){const ig=mode=='paused'&&tab=='settings';SWAP((mode=='lobby'||
   const sc=root.querySelector('.panel'),y=sc&&sc.dataset.k==tab+stab?sc.scrollTop:0;
   const nav=mode=='lobby'?`<div id="nav"><b>ROYAL OPS</b>${['play','weapons','operators','settings'].map(k=>btn('tab:'+k,k,k==tab?'sel':'')).join('')}</div>`:'<div id="nav"></div>';
   root.innerHTML=nav+`<div id="body">${({play:playMenu,weapons,operators,settings,pause:pauseMenu})[tab]()}</div>`;
-  const p=root.querySelector('.panel');p.dataset.k=tab+stab;p.scrollTop=y}
+  const p=root.querySelector('.panel');if(tab=='weapons'&&window.STIM)p.insertAdjacentHTML('beforeend',STIM.card());p.dataset.k=tab+stab;p.scrollTop=y}
 function apply(k,v){const w=WEAPONS.mp5;
   if(k=='preset'){C.shadows=C.reflect=C.ao='Preset';GFX.apply(v)}
   else if(k=='hfov'||k=='vmFov'||k=='adsZoom'||k=='adsRel'){if(k=='hfov')hfov=+v;else w[k]=k=='adsRel'?v:+v;
