@@ -22,8 +22,9 @@ let thrown=false;const{Action,ramp,wp,armPose,grip,inGame}=STIM.anim,act=Action(
 const amped=()=>api.amped||!!(window.PERKS&&PERKS.amped);
 function use(){if(act.busy||held<=0||!proto||STIM.busy||!inGame())return;held--;thrown=false;down=false;act.start();show()}
 function refund(){if(!thrown){held++;thrown=true;show()}}
-function whoosh(){try{const X=typeof SFX!='undefined'&&SFX.ctx();if(!X)return;const n=X.sampleRate*.32|0,b=X.createBuffer(1,n,X.sampleRate),a=b.getChannelData(0);for(let i=0;i<n;i++)a[i]=(Math.random()*2-1)*Math.sin(Math.PI*i/n);
-  const s=X.createBufferSource(),f=X.createBiquadFilter(),g=X.createGain(),t=X.currentTime;s.buffer=b;f.type='bandpass';f.Q.value=2.5;f.frequency.setValueAtTime(700,t);f.frequency.exponentialRampToValueAtTime(3200,t+.14);f.frequency.exponentialRampToValueAtTime(900,t+.32);g.gain.value=1.6;s.connect(f).connect(g).connect(X.destination);s.start()}catch(_){}}
+// soft, short swish: filtered noise with a gentle rise and fall
+function whoosh(){try{const X=typeof SFX!='undefined'&&SFX.ctx();if(!X)return;const n=X.sampleRate*.16|0,b=X.createBuffer(1,n,X.sampleRate),a=b.getChannelData(0);for(let i=0;i<n;i++)a[i]=(Math.random()*2-1)*Math.pow(Math.sin(Math.PI*i/n),2);
+  const s=X.createBufferSource(),f=X.createBiquadFilter(),g=X.createGain();s.buffer=b;f.type='lowpass';f.frequency.value=1100;g.gain.value=.3;s.connect(f).connect(g).connect(X.destination);s.start()}catch(_){}}
 function cancel(){if(act.busy)refund();act.stop();down=false;if(view)view.visible=false}
 // weapon swap while holding the throw: keep the knife and go straight to recovery
 function swap(){if(!act.busy||thrown)return;if(down&&act.t>=HOLD-.001){refund();down=false;act.t=RECOVER}else cancel()}
@@ -83,5 +84,23 @@ addEventListener('keyup',e=>{if(typeof SET!='undefined'&&e.code==SET.C.keys.knif
 addEventListener('pointerdown',e=>{if(e.target.id=='knife')press()});
 for(const n of['pointerup','pointercancel'])addEventListener(n,e=>{if(e.target.id=='knife')release()});
 addEventListener('blur',release);document.addEventListener('visibilitychange',()=>{if(document.hidden)release()});
-const api={use,swap,cancel,amped:false,get busy(){return act.busy}};
+const api={use,swap,cancel,amped:false,get time(){return act.t},get prop(){return proto},get busy(){return act.busy}};
 return api})();
+// ---- third person: the body's own stim and throw, with the item in its hand ----
+(()=>{if(!window.GUN&&typeof GUN=='undefined')return;const base=GUN.pose,held={},V=a=>new THREE.Vector3(...a);
+// [seconds, hand position from the neck: right, up, back]
+const STIMK=[[0,[-.14,-.2,-.4]],[.45,[-.3,-.12,-.36]],[.74,[-.24,-.14,-.34]],[.86,[-.08,-.2,-.17]],[1.45,[-.08,-.2,-.17]],[1.74,[-.3,-.16,-.33]],[2.15,[-.14,-.2,-.4]]];
+const KNIFEK=[[0,[.16,-.2,-.25]],[.09,[.3,.14,.02]],[.18,[.14,.04,-.55]],[.34,[-.12,-.28,-.42]],[.6,[.1,-.4,-.2]],[.9,[.16,-.2,-.25]]];
+function at(K,t){let i=1;while(i<K.length-1&&t>K[i][0])i++;const a=K[i-1],b=K[i],u=Math.max(0,Math.min(1,(t-a[0])/(b[0]-a[0])));return V(a[1]).lerp(V(b[1]),u*u*(3-2*u))}
+function arm(side,name,K,end,t,prop,show,f,p){
+  if(held[name])held[name].visible=false;if(t<0||!third)return;
+  const aim=new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch,yaw,0,'YXZ')),neck=model.getObjectByName('neck_01').getWorldPosition(V([0,0,0])),s=side=='r'?1:-1;
+  const w=Math.max(0,Math.min(1,t/.08,(end-t)/.2)),dir=a=>V(a).normalize().applyQuaternion(aim);
+  IK.solve(side,at(K,t).applyQuaternion(aim).add(neck),dir(f),dir(p),V([.7*s,-.7,.2]).applyQuaternion(aim),w);
+  if(!prop||!show)return;if(!held[name]){held[name]=new THREE.Group();held[name].add(prop.clone());scene.add(held[name])}
+  const h=model.getObjectByName('hand_'+side);h.updateWorldMatrix(true,false);const g=held[name];g.visible=true;
+  h.getWorldPosition(g.position).addScaledVector(dir(f),.07);g.quaternion.setFromUnitVectors(V([1,0,0]),name=='stim'?dir([0,-1,.35]):dir(f))}
+GUN.pose=()=>{base();const a=STIM.time,b=KNIFE.time;
+  arm('l','stim',STIMK,2.15,a,STIM.prop,a>.14&&a<1.93,[.8,.3,-.4],[0,0,1]);
+  arm('r','knife',KNIFEK,.9,b,KNIFE.prop,b>.02&&b<.18,[0,.6,-.8],[-1,0,0])}})();
+

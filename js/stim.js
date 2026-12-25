@@ -105,7 +105,7 @@ function pose(scene,root,arms){
 addEventListener('keydown',e=>{if(!e.repeat&&typeof SET!='undefined'&&SET.code(e)=='KeyQ')use()});
 addEventListener('pointerdown',e=>{if(e.target.id=='stim')use()});
 const card=()=>'<small>Tactical</small><button class="card sel">Stim ×2<i>✓ Equipped</i></button><small>Lethal</small><button class="card sel">Throwing Knife<i>✓ Equipped</i></button>';
-return{card,use,tick,pose,reset,cancel,anim:{Action,wp,ramp,armPose,grip,inGame},
+return{card,use,tick,pose,reset,cancel,get time(){return act.t},get prop(){return model},anim:{Action,wp,ramp,armPose,grip,inGame},
   get busy(){return act.busy},
   get active(){return act.busy||!!(window.KNIFE&&KNIFE.busy)},
   get speed(){return boost>0?1.2:1}}})();

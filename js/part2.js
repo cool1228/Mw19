@@ -123,7 +123,7 @@ async function loadGun(){const gltf=cfg.model.endsWith('.glb')?await new Promise
   const cs=p=>V(...p).applyMatrix4(M),R0=cs(cfg.rear),F0=cs(cfg.front);
   adsQ=new T.Quaternion().setFromUnitVectors(F0.clone().sub(R0).normalize(),V(0,0,-1));{const up=cs([cfg.rear[0],cfg.rear[1]+1,cfg.rear[2]]).sub(R0).applyQuaternion(adsQ);adsR=new T.Quaternion().setFromAxisAngle(V(0,0,1),Math.atan2(up.x,up.y)).multiply(adsQ)}adsP=V(0,0,-cfg.adsDist).sub(R0.clone().applyQuaternion(adsR));
   muzQ=adsQ.clone().invert();muzR=V(0,-.062,-.41).applyQuaternion(muzQ);muzP=muzR.clone().add(R0);
-  const still=new T.Group();
+  src.updateMatrixWorld(true);const still=new T.Group();
   for(const o of skinned){const g=o.geometry.clone(),p=g.attributes.position,t=V(0,0,0);o.skeleton.update();
     for(let i=0;i<p.count;i++){o.boneTransform(i,t);t.applyMatrix4(o.matrixWorld).sub(R0);g.attributes.position.setXYZ(i,t.x,t.y,t.z)}
     g.deleteAttribute('skinIndex');g.deleteAttribute('skinWeight');g.computeVertexNormals();const m=new T.Mesh(g,o.material);m.userData.slot=o.userData.slot;still.add(m)}
