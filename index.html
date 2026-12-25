@@ -114,7 +114,7 @@ function make(){f=document.createElement('iframe');f.id='lobbyframe';f.title='Lo
     for(const t of['touchend','click'])w.addEventListener(t,()=>SFX.start(),true);
     for(const t of['pointerdown','keydown'])w.addEventListener(t,e=>{SFX.start();UI.input(e.pointerType&&e.pointerType!='mouse'?'touch':'mouse')},true);
     w.__off=f.style.visibility=='hidden';w.__off||w.focus();if(ig){shown=true;w.LobbyAPI.ingame(true)}};
-  f.srcdoc=LOBBY_HTML;document.body.appendChild(f)}
+  f.srcdoc=LOBBY_HTML.replace('Not available yet',()=>'${({Lethal:`Throwing Knife · Equipped`,Tactical:`Stim · Equipped`})[n]||`Not available yet`}');document.body.appendChild(f)}
 const fn=(on,inGame=false)=>{fn.on=on;ig=inGame;if(!f){if(!on)return;make()}
   if(ready&&shown!=ig){shown=ig;f.contentWindow.LobbyAPI.ingame(ig)}
   const was=f.style.visibility!='hidden';f.style.visibility=on?'visible':'hidden';
