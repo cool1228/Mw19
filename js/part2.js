@@ -135,7 +135,7 @@ function reflections(){const e=new T.Scene();e.background=new T.Color(0x56606c);
 function setSkin(i){skin=i%SKINS.length;for(const g of[rig,world])g&&g.traverse(m=>{if(m.userData.slot){m.material=material(skin,m.userData.slot);m.material.clippingPlanes=[gunClip]}});window.__gfx&&window.__gfx.mats();hud()}
 function keepSkin(i){setSkin(i);SET.C.skin=skin;SET.save()}
 const hud=()=>{if(ready)$g('ammo').textContent=(reload>0?'Reloading':ammo+' / '+reserve)+'  |  '+cfg.name+', '+SKINS[skin].name};
-function startReload(){if(!ready||reload>0||ammo>=cfg.mag)return;if(!reserve)reserve=cfg.reserve;reload=cfg.reload;SFX.reload();if(acts.reload){const x=acts.reload;x.reset().play();x.timeScale=x.getClip().duration/cfg.reload}hud()}
+function startReload(){if(!ready||STIM.active||reload>0||ammo>=cfg.mag)return;if(!reserve)reserve=cfg.reserve;reload=cfg.reload;SFX.reload();if(acts.reload){const x=acts.reload;x.reset().play();x.timeScale=x.getClip().duration/cfg.reload}hud()}
 async function init(id='mp5'){cfg=WEAPONS[id];loadFov();ammo=cfg.mag;reserve=cfg.reserve;reload=0;
   if(!vs){gunClip=new T.Plane(new T.Vector3(0,0,-1),-.01);vs=new T.Scene();vc=new T.PerspectiveCamera(cfg.vmFov,1,.01,5);vs.add(new T.HemisphereLight(0xdfe8ff,0x40382e,.7));const d=new T.DirectionalLight(0xfff1dc,.8);d.position.set(-1,2,1);vs.add(d);reflections()}
   const{gun,still}=await loadGun();
@@ -176,13 +176,13 @@ function shoot(){ammo--;SFX.shot();if(acts.fire){acts.fire.reset().play();acts.f
   fxShot(dir,best,!!hit,best<cfg.range);if(best<cfg.range)SFX.impact(cam.position.clone().addScaledVector(dir,best),!!hit);
   const up=cfg.recoil.v*(1-.3*a);pitch=Math.min(1.45,pitch+up);debt+=up*.6;yaw+=(Math.random()-.5)*cfg.recoil.h*(1-.3*a);kvz+=cfg.recoil.kick*14;hud()}
 function update(dt){if(!ready)return;
-  const want=(aimHeld||aimTog)&&reload<=0&&slide>=0;
+  const want=(aimHeld||aimTog)&&reload<=0&&!STIM.active&&slide>=0;
   const k=(r)=>1-Math.exp(-r*dt);
   a=Math.max(0,Math.min(1,a+(want?dt:-dt)/.14));side=(Math.cos(yaw)*vel.x-Math.sin(yaw)*vel.z)/9;fwd=(-Math.sin(yaw)*vel.x-Math.cos(yaw)*vel.z)/9;st+=(side-st)*k(28);mv+=((grounded&&slide<=0?Math.min(1,Math.hypot(vel.x,vel.z)/5):0)-mv)*k(20);
   if(grounded!==wasG){if(grounded)S.jy[1]-=.55;else if(vel.y>2)S.jy[1]+=.4;wasG=grounded}
   for(let n=Math.ceil(dt/.012),h=dt/n;n>0;n--){spr(S.sp,sprint&&!tac&&grounded?1:0,1300,54,h);spr(S.tc,tac?1:0,1300,50,h);spr(S.sl,slide>0?1:0,620,30,h);spr(S.jy,0,500,30,h);spr(S.ix,side,380,24,h);spr(S.iz,fwd,380,24,h)}
   sp=S.sp[0];tc=S.tc[0];sl=S.sl[0];
-  cool-=dt;const can=trig&&reload<=0&&sp<.134&&tc<.134;
+  cool-=dt;const can=trig&&!STIM.active&&reload<=0&&sp<.134&&tc<.134;
   if(can&&!ammo)startReload();
   while(can&&ammo>0&&cool<=0){shoot();cool+=60/cfg.rpm}
   if(cool<0)cool=0;
@@ -207,7 +207,7 @@ function pose(){if(!ready||!third)return;world.visible=true;
 // inspect keyframes: time, x, y, z, rotX, rotY, rotZ (degrees), applied around the gun
 const INS=[[0,0,0,0,0,0,0],[.55,-.05,.055,-.03,8,36,-22],[1.5,-.06,.062,-.03,11,42,-28],[2.15,-.08,.07,-.06,16,-4,44],[3,-.08,.07,-.06,18,-8,50],[3.6,0,0,0,0,0,0]];
 const inspect=()=>{if(ready&&reload<=0&&!trig&&!aimHeld&&!aimTog&&!sprint&&!tac&&inT<0){inT=0;inW=1;SFX.inspect()}};
-function inspectPose(dt){if(trig||aimHeld||aimTog||sprint||tac||reload>0||third)inT=-1;
+function inspectPose(dt){if(STIM.active||trig||aimHeld||aimTog||sprint||tac||reload>0||third)inT=-1;
   if(inT>=0){inT+=dt;if(inT>=3.6)inT=-1}
   const active=inT>=0;if(!active)inW*=Math.exp(-22*dt);if(inW<.002)return;
   if(active){let k=1;while(k<INS.length-1&&inT>INS[k][0])k++;const A0=INS[k-1],B0=INS[k],u=Math.max(0,Math.min(1,(inT-A0[0])/(B0[0]-A0[0]))),e=u*u*(3-2*u);inPose=B0.map((v,n)=>A0[n]+(v-A0[n])*e)}
@@ -245,7 +245,7 @@ function draw(dt){if(!ready)return;world.visible=third;window.ARAY&&ARAY.frame(t
   root.rotation.x+=(Math.sin(p*2+.9)*.016*wk+push*.06)*hip;root.rotation.y+=Math.sin(p+.7)*.022*wk*hip;root.rotation.z+=(Math.sin(p)*.045*wk-lean*.045)*hip;
   inspectPose(dt);
   gunClip.constant=-(.01+ae()*ae()*(cfg.adsDist-.075));
-  R.autoClear=false;R.clearDepth();R.localClippingEnabled=true;const undo=placeShoulders(vs);R.render(vs,vc);for(const[o,p,q]of undo){o.position.copy(p);o.quaternion.copy(q)}R.localClippingEnabled=false;R.autoClear=true}
+  R.autoClear=false;R.clearDepth();R.localClippingEnabled=true;const su=STIM.pose(vs,root,ARMS);const undo=placeShoulders(vs);R.render(vs,vc);for(const[o,p,q]of undo){o.position.copy(p);o.quaternion.copy(q)}if(su)for(const[o,p,q]of su){o.position.copy(p);o.quaternion.copy(q)}R.localClippingEnabled=false;R.autoClear=true}
 
 addEventListener('mousedown',e=>{if(e.target!==R.domElement||matchMedia('(pointer:coarse)').matches)return;
   const b=SET.C.swapMouse&&e.button!=1?2-e.button:e.button;if(window.UI&&UI.mode!='game')return;if(b==2)SET.aim(true);else if(b==0&&(document.pointerLockElement||noLock||!R.domElement.requestPointerLock))trig=true});
@@ -275,6 +275,6 @@ function cycleFov(){}
 box.addEventListener('input',e=>{FOVS[+e.target.dataset.i][6](+e.target.value);showFov()});
 box.addEventListener('click',e=>{if(e.target===relBtn){cfg.adsRel=!cfg.adsRel;try{localStorage.setItem('adsrel',cfg.adsRel?'1':'0')}catch(_){}showRel();return}const r=e.target.dataset.r;if(r===undefined)return;if(r=='all'){cfg.adsRel=false;try{localStorage.removeItem('adsrel')}catch(_){}}FOVS.forEach((f,i)=>{if(r=='all'||+r==i)f[6](f[4])});showFov()});
 for(const ev of['pointerdown','pointerup','mousedown'])box.addEventListener(ev,e=>e.stopPropagation());
-return{set aimHold(v){aimHeld=v},aimToggle:()=>{aimTog=!aimTog},setSkin:i=>ready&&setSkin(i),refill:()=>{ammo=cfg.mag;reserve=cfg.reserve;reload=0;hud()},calm:()=>{a=sp=tc=sl=kz=kvz=reload=0;trig=aimHeld=aimTog=false;inT=-1},reloadNow:()=>startReload(),nextSkin:()=>ready&&keepSkin(skin+1),get vm(){return{vs,vc,rig,world,mats,origs,arms:ARMS,place:placeShoulders}},init,update,draw,inspect,get inspecting(){return inT},pose,get aim(){return a},get ready(){return ready},
+return{get reloading(){return reload>0},set aimHold(v){aimHeld=v},aimToggle:()=>{aimTog=!aimTog},setSkin:i=>ready&&setSkin(i),refill:()=>{ammo=cfg.mag;reserve=cfg.reserve;reload=0;hud()},calm:()=>{a=sp=tc=sl=kz=kvz=reload=0;trig=aimHeld=aimTog=false;inT=-1},reloadNow:()=>startReload(),nextSkin:()=>ready&&keepSkin(skin+1),get vm(){return{vs,vc,rig,world,mats,origs,arms:ARMS,place:placeShoulders}},init,update,draw,inspect,get inspecting(){return inT},pose,get aim(){return a},get ready(){return ready},
   get ads(){return ready&&(aimHeld||aimTog)&&reload<=0},get busy(){return ready&&(trig||this.ads)},
   get zoom(){const t=v=>Math.tan(vfov(v)*Math.PI/360),z=cfg.adsRel?cfg.adsZoom:Math.min(1,t(75)*cfg.adsZoom/t(hfov));return 1-(1-z)*a},get state(){return[ammo,reserve,+a.toFixed(2),+reload.toFixed(2)]},set trigger(v){trig=v}}})();

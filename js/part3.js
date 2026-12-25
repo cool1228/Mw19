@@ -40,7 +40,7 @@ addEventListener('pointerdown',e=>{
   if(e.target==el&&window.UI&&UI.mode=='game'&&UI.moveZone(e.clientX)&&![...ptr.values()].some(a=>a.t=='move')){p.t='move';const z=UI.stickSpot();p.r=z.r;if(SET.C.stickFixed){p.x=z.x;p.y=z.y}for(const i of['st','kn']){const s=$(i).style,d=i=='st'?z.r*2+10:z.r;s.display='block';s.left=p.x+'px';s.top=p.y+'px';s.width=s.height=d+'px';s.margin=-d/2+'px'}const x=(e.clientX-p.x)/p.r,y=(e.clientY-p.y)/p.r,l=Math.max(1,Math.hypot(x,y));stick.x=x/l;stick.y=-y/l}
   ptr.set(e.pointerId,p)},{passive:false});
 addEventListener('pointermove',e=>{
-  if(e.pointerType=='mouse'&&document.pointerLockElement){look(e.movementX,e.movementY,.0022*SET.C.mouse*(GUN.aim>.5?SET.C.ads:1));return}
+  if(e.pointerType=='mouse'&&document.pointerLockElement){if(Math.abs(e.movementX)>400||Math.abs(e.movementY)>300)return;look(e.movementX,e.movementY,.0022*SET.C.mouse*(GUN.aim>.5?SET.C.ads:1));return}
   const p=ptr.get(e.pointerId);if(!p)return;
   if(p.t=='move'){let x=(e.clientX-p.x)/p.r,y=(e.clientY-p.y)/p.r;const l=Math.max(1,Math.hypot(x,y));x/=l;y/=l;stick.x=x;stick.y=-y;$('kn').style.left=p.x+x*p.r+'px';$('kn').style.top=p.y+y*p.r+'px'}
   else{look(e.clientX-p.x,e.clientY-p.y,(e.pointerType=='mouse'?.003*SET.C.mouse*(GUN.aim>.5?SET.C.ads:1):.0052*SET.C.touch*(GUN.aim>.5?SET.C.touchAds:1)));p.x=e.clientX;p.y=e.clientY}});
@@ -64,16 +64,22 @@ function collide(){
 function pushDummies(){for(const d of dummies){if(d.hp<=0)continue;const x=P.x-d.x,z=P.z-d.z,l=Math.hypot(x,z);if(l<.7&&l>0&&P.y<d.y+1.8){P.x=d.x+x/l*.7;P.z=d.z+z/l*.7}}}
 function headBlocked(){for(const h of[1.1,1.45]){c.set(P.x,P.y+h,P.z);for(const t of MAP.on?MAP.near(P):tris){t.tri.closestPointToPoint(c,q);if(q.distanceTo(c)<.33)return true}}return false}
 
+// safety net: no single tick may launch the player, and a wedged player returns to the last good spot
+let stuckT=0,safeT=0,safeAt=null;const anchor=V(0,0,0);
+function guard(dt,il){if(P.y-prev.y>.35){P.y=prev.y;vel.y=Math.min(vel.y,0)}vel.y=Math.min(vel.y,7.2);const h=Math.hypot(vel.x,vel.z);if(h>18){vel.x*=18/h;vel.z*=18/h}
+  if(P.distanceTo(anchor)<.15&&(!grounded||il>.05&&headBlocked()))stuckT+=dt;else{stuckT=0;anchor.copy(P)}
+  if(stuckT>.75&&safeAt){P.copy(safeAt);vel.set(0,0,0);slide=0;boost=0;crouch=false;stuckT=0}
+  if((safeT+=dt)>.5&&grounded&&slide<=0&&!headBlocked()){safeT=0;safeAt=(safeAt||V(0,0,0)).copy(P)}}
 function step(dt){
   let ix=(keys.KeyD?1:0)-(keys.KeyA?1:0)+stick.x,iy=(keys.KeyW?1:0)-(keys.KeyS?1:0)+stick.y;
   const il=Math.hypot(ix,iy);if(il>1){ix/=il;iy/=il}
   sprint=iy>.5&&!crouch&&!GUN.busy&&(keys.ShiftLeft||keys.ShiftRight||touchSprint||SET.C.auto&&iy>.8);
   if(!sprint)tac=false;
   if(tac){tacE-=dt/4;if(tacE<=0){tacE=0;tac=false}}else tacE=Math.min(1,tacE+dt/3);
-  const max=(GUN.ads?.65:1)*(crouch?2.8:tac?10.8:sprint?9:keys.KeyX?2.8:6.6);
+  const max=(GUN.ads?.65:1)*(crouch?2.8:tac?10.8:sprint?9:keys.KeyX?2.8:6.6)*STIM.speed;STIM.tick(dt);
   const s=Math.sin(yaw),k=Math.cos(yaw),wx=k*ix-s*iy,wz=-s*ix-k*iy;
   coyote=grounded?.1:coyote-dt;buffer-=dt;slideCd-=dt;slideBuf-=dt;
-  if(slideBuf>0&&grounded&&slideCd<=0&&slide<=0){const v=Math.hypot(vel.x,vel.z);if(v>5.6){slide=.8;crouch=true;slideBuf=0;boost=Math.min(14.5,Math.max(12.8,v+3))}}
+  if(slideBuf>0&&grounded&&slideCd<=0&&slide<=0){const v=Math.hypot(vel.x,vel.z);if(v>5.6){slide=.8;crouch=true;slideBuf=0;boost=Math.min(14.5,Math.max(12.8,v+3))*STIM.speed}}
   if(slide>0){
     slide-=dt;if(boost){const v=Math.hypot(vel.x,vel.z)||1,m=Math.min(boost,v+40*dt)/v;vel.x*=m;vel.z*=m;if(slide<.68||v*m>=boost-.01)boost=0}
     const f=Math.exp(-(slide>.45?.35:1.6)*dt);vel.x*=f;vel.z*=f;vel.x+=wx*5*dt;vel.z+=wz*5*dt;
@@ -92,7 +98,7 @@ function step(dt){
   vel.y-=22*dt;P.addScaledVector(vel,dt);
   const fall=vel.y,was=grounded;grounded=collide();
   if(grounded&&!was&&fall<-4){dipV=Math.max(-1.7,fall*.17);landT=.11;A.land&&A.land.reset();A.land&&(A.land.time=.08)}
-  air=grounded?0:air+dt;landT-=dt;
+  guard(dt,il);air=grounded?0:air+dt;landT-=dt;
   const e=slide>0?.72:crouch?1.08:1.65;const h=Math.min(dt,.02);eyeV+=((e-eye)*625-eyeV*50)*h;eye+=eyeV*h;
   dipV+=(-dip*500-dipV*42)*h;dip+=dipV*h;
   if(P.y<-10){P.set(...MAP.spawn);vel.set(0,0,0)}}
@@ -190,7 +196,7 @@ const lam=(m,col)=>new T.MeshLambertMaterial({map:m&&m.map||null,color:col!==und
 })().catch(e=>{$('help').textContent='Could not load: '+e.message;console.error(e)});
 // ===== Graphics presets =====
 const GFX=(()=>{
-const P={Low:{pr:1,sh:0,ao:0,hi:0,rf:0},Medium:{pr:1.5,sh:1024,ao:6,hi:0,rf:0},High:{pr:2,sh:1024,ao:8,hi:1,rf:512},Ultra:{pr:3,sh:2048,ao:12,hi:1,rf:1024}};
+const P={Low:{pr:.7,sh:0,ao:0,hi:0,rf:0,far:220,fog:.011,an:1,sun:.8,amb:.95},Medium:{pr:1,sh:1024,ao:4,hi:0,rf:0,far:420,fog:.0065,an:4,sun:1,amb:.7},High:{pr:1.5,sh:2048,ao:8,hi:1,rf:256,far:800,fog:.0045,an:8,sun:1.3,amb:.55},Ultra:{pr:2,sh:4096,ao:12,hi:1,rf:1024,far:1500,fog:.0035,an:16,sun:1.4,amb:.52}};
 let name=matchMedia('(pointer:coarse)').matches?'Medium':'High';try{const s=localStorage.getItem('gfx');if(P[s])name=s}catch(_){}
 // filmic curve + colour grade in the material shaders, so there is no extra render pass
 T.ShaderChunk.tonemapping_pars_fragment=T.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }',
@@ -229,7 +235,9 @@ function mats(){const q=Q(),v=GUN.vm;if(!v.vs)return;
   Object.values(v.origs).concat(Object.values(v.mats)).forEach(set);
   v.vs.traverse(o=>{const m=o.material;if(m&&m.name=='royal_arms'){m.clearcoat=q.hi?.6:0;m.clearcoatRoughness=.18;m.envMapIntensity=q.hi?.75:.45;m.needsUpdate=true}})}
 function apply(n){name=n;const q=Q();try{localStorage.setItem('gfx',n)}catch(_){}
-  R.setPixelRatio(Math.min(devicePixelRatio,q.pr)*SET.C.res);size();
+  R.setPixelRatio((q.pr<=1?q.pr:Math.max(q.pr==2?1.5:1,Math.min(devicePixelRatio,q.pr)))*SET.C.res);size();
+  cam.far=q.far;cam.updateProjectionMatrix();scene.fog.density=q.fog;sun.intensity=q.sun;hemi.intensity=q.amb;
+  const an=Math.min(q.an,R.capabilities.getMaxAnisotropy());for(const m of mapMeshes){const x=m.material.map;if(x&&x.anisotropy!=an){x.anisotropy=an;x.needsUpdate=true}}
   R.shadowMap.enabled=!!q.sh;sun.castShadow=!!q.sh;if(q.sh){sun.shadow.mapSize.set(q.sh,q.sh);sun.shadow.map&&sun.shadow.map.dispose();sun.shadow.map=null}
   R.shadowMap.autoUpdate=false;R.shadowMap.needsUpdate=true;shadowKey='';sea&&WATER.quality(q.rf);
   scene.traverse(o=>{if(o.material){o.material.needsUpdate=true}});mats();
@@ -247,6 +255,7 @@ function init(){const v=GUN.vm;
   if(MAP.on)sea=mapMeshes.find(m=>{const b=new T.Box3().setFromObject(m);return b.max.x-b.min.x>900&&b.max.y-b.min.y<1})||null;
   heights();for(const m of mapMeshes){if(m===sea)continue;mapShader(m.material);m.castShadow=m.receiveShadow=true}
   if(sea)WATER.init(sea);
+  if(MAP.on)MAP.chunk(mapMeshes,scene,sea);
   for(const d of dummies)d.g.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true});
   v.vs.traverse(o=>{if(o.isHemisphereLight){o.intensity=.55;o.groundColor.set(0x4a3626)}else if(o.isDirectionalLight&&o.position.x==-1&&o.position.y==2){o.intensity=.8}});
   const b=document.createElement('div');b.className='b';b.id='gfx';b.textContent='GFX';document.body.appendChild(b);

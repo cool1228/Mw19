@@ -4,9 +4,7 @@ let on=false;try{on=localStorage.getItem('map')=='rebirth'}catch(_){}
 const CELL=6,grid=new Map(),big=[],meshes=[];let cache={},built=false;
 const M={on,spawn:[-4,1.05,4],spots:null};
 M.load=async()=>{
-  const r=await fetch('js/rebirth.glb.gz');if(!r.ok)throw Error('map missing');
-  const rd=r.body.getReader(),parts=[];let n=0;for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);n+=value.length;window.LOADBAR&&LOADBAR(Math.min(1,n/17111451),'Downloading map')}
-  let buf=await new Blob(parts).arrayBuffer();const h=new Uint8Array(buf,0,2);
+  let buf=await(await window.MAPFILE).arrayBuffer();const h=new Uint8Array(buf,0,2);
   if(h[0]==31&&h[1]==139)buf=await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   const g=await new Promise((ok,no)=>new THREE.GLTFLoader().parse(buf,'',ok,no));
   M.spots=[[-1.85, 16.81, 0.62], [7.15, 16.81, 0.62], [-9.35, 16.81, 5.62], [15.15, 16.81, -26.38], [2.65, 16.81, 8.62], [16.15, 16.81, 0.62]];const s=M.spots[0];M.spawn=[s[0],s[1]+.1,s[2]];
@@ -28,6 +26,14 @@ function cast(rc,out){const o=rc.ray.origin,d=rc.ray.direction;let dist=rc.far,f
   while(entry<=dist){const g=grid.get(x+','+z);if(g)for(let i=0;i<g.length;i+=2)test(g[i],tri(g[i],g[i+1],rt.tri));
     if(tx<tz){entry=tx;tx+=dx;x+=sx}else{entry=tz;tz+=dz;z+=sz}if(entry==Infinity)break}
   if(obj)out.push({distance:dist,point:best.clone(),object:obj,face})}
+// draw the island in 48 m blocks so the camera and sun skip what they cannot see; the originals stay for collision
+M.chunk=(list,scene,sea)=>{for(const o of list){const geo=o.geometry,at=Object.entries(geo.attributes);if(o===sea||at.some(a=>a[1].isInterleavedBufferAttribute))continue;
+  const p=geo.attributes.position,cells=new Map(),v=new THREE.Vector3();
+  for(let i=0;i<p.count;i+=3){let x=0,z=0;for(let j=0;j<3;j++){v.fromBufferAttribute(p,i+j).applyMatrix4(o.matrixWorld);x+=v.x/3;z+=v.z/3}const k=Math.floor(x/48)+','+Math.floor(z/48);let c=cells.get(k);if(!c)cells.set(k,c=[]);c.push(i)}
+  for(const tris of cells.values()){const g=new THREE.BufferGeometry();
+    for(const[name,a]of at){const n=a.itemSize*3,out=new a.array.constructor(tris.length*n);tris.forEach((i,t)=>out.set(a.array.subarray(i*a.itemSize,i*a.itemSize+n),t*n));g.setAttribute(name,new THREE.BufferAttribute(out,a.itemSize,a.normalized))}
+    g.computeBoundingSphere();g.computeBoundingBox();const k=new THREE.Mesh(g,o.material);k.matrixAutoUpdate=false;k.matrix.copy(o.matrixWorld);k.castShadow=k.receiveShadow=true;scene.add(k)}
+  o.visible=false;for(const[name]of at)if(name!='position')geo.deleteAttribute(name)}};
 M.ready=list=>{build(list);list.forEach((m,i)=>m.raycast=i?()=>{}:cast)};
 // Each nearby triangle is prepared once, with its box and normal, so a physics tick only touches what is in reach
 const made=new Map();let stamp=0;
