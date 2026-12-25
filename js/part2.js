@@ -127,6 +127,7 @@ async function loadGun(){const gltf=cfg.model.endsWith('.glb')?await new Promise
   for(const o of skinned){const g=o.geometry.clone(),p=g.attributes.position,t=V(0,0,0);o.skeleton.update();
     for(let i=0;i<p.count;i++){o.boneTransform(i,t);t.applyMatrix4(o.matrixWorld).sub(R0);g.attributes.position.setXYZ(i,t.x,t.y,t.z)}
     g.deleteAttribute('skinIndex');g.deleteAttribute('skinWeight');g.computeVertexNormals();const m=new T.Mesh(g,o.material);m.userData.slot=o.userData.slot;still.add(m)}
+  window.GS&&GS.fit(still,body.skeleton.bones[bi],body.skeleton.boneInverses[bi],body.bindMatrix,M,R0,h=>{adsP=V(0,0,-cfg.adsDist).sub(cs([cfg.rear[0],cfg.rear[1]+h,cfg.rear[2]]).applyQuaternion(adsR))});
   return{gun,still}}
 function reflections(){const e=new T.Scene();e.background=new T.Color(0x56606c);
   for(const[col,x,y,z,w,h]of[[0xffffff,0,6,0,9,9],[0xbfd4e8,-6,1,-2,4,6],[0xffd9a8,6,0,3,3,5],[0x3a332c,0,-6,0,14,14]]){
@@ -178,7 +179,7 @@ function shoot(){ammo--;SFX.shot();if(acts.fire){acts.fire.reset().play();acts.f
 function update(dt){if(!ready)return;
   const want=(aimHeld||aimTog)&&reload<=0&&!STIM.active&&slide>=0;
   const k=(r)=>1-Math.exp(-r*dt);
-  a=Math.max(0,Math.min(1,a+(want?dt:-dt)/.14));side=(Math.cos(yaw)*vel.x-Math.sin(yaw)*vel.z)/9;fwd=(-Math.sin(yaw)*vel.x-Math.cos(yaw)*vel.z)/9;st+=(side-st)*k(28);mv+=((grounded&&slide<=0?Math.min(1,Math.hypot(vel.x,vel.z)/5):0)-mv)*k(20);
+  a=Math.max(0,Math.min(1,a+(want?dt:-dt)/(cfg.adsTime||.14)));side=(Math.cos(yaw)*vel.x-Math.sin(yaw)*vel.z)/9;fwd=(-Math.sin(yaw)*vel.x-Math.cos(yaw)*vel.z)/9;st+=(side-st)*k(28);mv+=((grounded&&slide<=0?Math.min(1,Math.hypot(vel.x,vel.z)/5):0)-mv)*k(20);
   if(grounded!==wasG){if(grounded)S.jy[1]-=.55;else if(vel.y>2)S.jy[1]+=.4;wasG=grounded}
   for(let n=Math.ceil(dt/.012),h=dt/n;n>0;n--){spr(S.sp,sprint&&!tac&&grounded?1:0,1300,54,h);spr(S.tc,tac?1:0,1300,50,h);spr(S.sl,slide>0?1:0,620,30,h);spr(S.jy,0,500,30,h);spr(S.ix,side,380,24,h);spr(S.iz,fwd,380,24,h)}
   sp=S.sp[0];tc=S.tc[0];sl=S.sl[0];

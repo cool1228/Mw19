@@ -12,15 +12,20 @@ css.textContent=`.card.ok{opacity:1!important;cursor:pointer;filter:none!importa
 d.head.appendChild(css);
 const mark=()=>d.querySelectorAll('.card').forEach(c=>{if(/^\s*(Primary weapon|Lethal|Tactical)/i.test(c.textContent)&&!c.classList.contains('ok'))c.classList.add('ok')});
 new w.MutationObserver(mark).observe(d.body,{childList:true,subtree:true});mark();
+// real-model renders in place of the silhouettes
+const pics=()=>{for(const c of d.querySelectorAll('.card')){const t=c.textContent.trim(),g=/^Primary weapon/i.test(t),op=/^(Operator|Royal)/i.test(t);if(!g&&!op)continue;
+  const box=c.querySelector('.sil')||c;if(box.querySelector('img.gs'))continue;const u=window.GS&&(g?GS.gunShot():GS.opShot());if(!u)continue;
+  if(box!==c)box.innerHTML='';const i=d.createElement('img');i.className='gs';i.src=u;i.style.cssText='width:100%;max-height:90px;object-fit:contain';box.appendChild(i)}};
+w.setInterval(pics,700);
 const SK=['factory','gilded','dune','arctic','crimson'];let sil='';
 function open(kind){d.getElementById('arm')?.remove();const o=d.createElement('div');o.id='arm';d.body.appendChild(o);
   const gun=kind=='Primary weapon',W=WEAPONS.mp5,cur=SK[SET.C.skin]||'factory';
   const items=gun?SK.map(s=>[s,'MP5 · '+s[0].toUpperCase()+s.slice(1),s==cur]):kind=='Lethal'?[['k','Throwing Knife',true]]:[['s','Stim',true]];
   const bar=(n,v,m)=>`<div class=s><span>${n}</span><i><b style="width:${Math.min(100,v/m*100)}%"></b></i>${v}</div>`;
   o.innerHTML=`<h2>${kind.toUpperCase()}<button data-x>Back</button></h2><div class=b><div class=l>${items.map(i=>`<button data-s="${i[0]}" class="${i[2]?'on':''}">${i[1]}${i[2]?' ✓':''}</button>`).join('')}</div><div class=r>${
-    gun?`<h3>MP5 · Submachine Gun</h3>${sil}${bar('Damage',W.damage,50)}${bar('Fire rate',W.rpm,1200)}${bar('Magazine',W.mag,60)}`
+    gun?`<h3>MP5 · Submachine Gun</h3><img src="${GS.gunShot()}" style="width:90%;max-height:36vh;object-fit:contain">${bar('Damage',W.damage,50)}${bar('Fire rate',W.rpm,1200)}${bar('Magazine',W.mag,60)}<button data-gs>Gunsmith</button>`
     :kind=='Lethal'?'<h3>Throwing Knife</h3><p>Fast silent throw. Pick it back up after it lands.</p>':'<h3>Stim</h3><p>Heals you and gives a short speed boost. 2 per life.</p>'}</div></div>`;
-  o.onclick=e=>{const b=e.target.closest('button');if(!b)return;if('x'in b.dataset)return o.remove();
+  o.onclick=e=>{const b=e.target.closest('button');if(!b)return;if('x'in b.dataset)return o.remove();if('gs'in b.dataset)return GS.open(d,()=>{d.querySelectorAll('img.gs').forEach(i=>i.remove());open(kind)});
     if(gun){const s=b.dataset.s;try{w.eval(`load2.list[load2.slot].skin='${s}'`)}catch(_){}w.dispatchEvent(new w.CustomEvent('lobby:loadout',{detail:{skin:s}}));open(kind)}}}
 d.addEventListener('click',e=>{const c=e.target.closest&&e.target.closest('.card.ok');if(!c)return;e.stopPropagation();e.preventDefault();
   sil=c.querySelector('.sil')?.innerHTML||sil;open(/Lethal/i.test(c.textContent)?'Lethal':/Tactical/i.test(c.textContent)?'Tactical':'Primary weapon')},true)};
