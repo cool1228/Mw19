@@ -9,7 +9,7 @@ M.load=async()=>{
   let buf=await new Blob(parts).arrayBuffer();const h=new Uint8Array(buf,0,2);
   if(h[0]==31&&h[1]==139)buf=await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   const g=await new Promise((ok,no)=>new THREE.GLTFLoader().parse(buf,'',ok,no));
-  M.spots=g.parser.json.asset.extras.spots;const s=M.spots[0];M.spawn=[s[0],s[1]+.1,s[2]];
+  M.spots=[[-1.85, 16.81, 0.62], [7.15, 16.81, 0.62], [-9.35, 16.81, 5.62], [15.15, 16.81, -26.38], [2.65, 16.81, 8.62], [16.15, 16.81, 0.62]];const s=M.spots[0];M.spawn=[s[0],s[1]+.1,s[2]];
   g.scene.traverse(o=>{if(!o.isMesh)return;o.geometry=o.geometry.toNonIndexed();o.geometry.computeVertexNormals();o.geometry.computeBoundingSphere();o.geometry.computeBoundingBox()});
   return g};
 function tri(m,i,t){const p=meshes[m].geometry.attributes.position,e=meshes[m].matrixWorld;t.a.fromBufferAttribute(p,i).applyMatrix4(e);t.b.fromBufferAttribute(p,i+1).applyMatrix4(e);t.c.fromBufferAttribute(p,i+2).applyMatrix4(e);return t}
