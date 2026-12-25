@@ -16,8 +16,8 @@ function make(pos,vel){const g=new THREE.Group(),m=proto.clone(),
   glow=new THREE.Mesh(new THREE.RingGeometry(.3,.38,32),new THREE.MeshBasicMaterial({color:0xffb02e,transparent:true,opacity:.85,side:THREE.DoubleSide,depthWrite:false}));
   glow.rotation.x=-Math.PI/2;glow.visible=false;m.scale.multiplyScalar(1.9);g.add(m,glow);g.position.copy(pos);scene.add(g);const k={g,m,glow,vel,spin:0,killed:false};knives.push(k);if(!vel)rest(k,pos);return k}
 function rest(k,p){k.vel=null;k.g.position.set(p.x,p.y+.03,p.z);k.g.rotation.set(0,Math.random()*6.28,0);k.m.quaternion.identity();k.glow.visible=true}
-// quick tap 0.60 s (0.42 s with Amped). p: 0-.35 draw and cock, .35-.55 flick, .55-1 exit and weapon return
-const HOLD=.35,SPAWN=.45,RECOVER=.7;
+// quick tap 0.45 s (0.35 s with Amped); the knife leaves the hand after about 0.14 s
+const HOLD=.18,SPAWN=.3,RECOVER=.55;
 let thrown=false;const{Action,span,wp,solve,grip,inGame}=STIM.anim,act=Action();
 const amped=()=>api.amped||!!(window.PERKS&&PERKS.amped);
 function use(){if(act.busy||held<=0||!proto||STIM.busy||!inGame())return;held--;thrown=false;down=false;act.start();show()}
@@ -40,7 +40,7 @@ function tick(dt){if((noteT-=dt)<=0)note.textContent='';
   if(spare&&proto&&mapMeshes.length){const h=hitMap(V([P.x+2.5,P.y+1.5,P.z]),V([0,-1,0]),8);spare=false;make(h?h.point:V([P.x+1,P.y,P.z]),null)}
   if(act.busy){
     if(!inGame())cancel();
-    else{const[,p]=act.step(dt,amped()?.42:.6,down&&!thrown?HOLD:null);
+    else{const[,p]=act.step(dt,amped()?.35:.45,down&&!thrown?HOLD:null);
       if(!thrown&&p>=SPAWN){thrown=true;launch()}}}
   for(const k of[...knives]){if(k.vel){fly(k,dt);if(k.g.position.y<-20)drop(k)}
     else{const p=k.g.position;k.glow.material.opacity=.6+.3*Math.sin(performance.now()*.006);
@@ -49,29 +49,27 @@ function tick(dt){if((noteT-=dt)<=0)note.textContent='';
 const Z=[0,0,0],U=[-.1,1,-.2],CANT=[-.7,.7,-.1];
 const RIGHT=[
   [0,   null,             U,       0,  Z],
-  [.08, [.30,-.40,-.20],  CANT,    0,  Z,'outQuint'],
-  [.26, [.19,-.085,-.34], CANT,    0,  Z,'outBack'],
-  [.35, [.18,-.08,-.35],  CANT,    0,  Z,'inBack'],
-  [.55, [-.12,-.18,-.48], [-.3,.3,-.9],.15,[-55,35,0],'outExpo'],
-  [.70, [-.25,-.45,-.20], U,       .6, [-30,15,0],'outQuint'],
-  [.90, null,             U,       0,  Z,'outQuint'],
+  [.16, [.26,-.17,-.31],  CANT,    0,  Z,'outQuint'],       // snaps in low on the right
+  [.20, [.27,-.165,-.30], CANT,    0,  Z],
+  [.34, [.07,-.12,-.50],  [-.3,.3,-.9],.3,[-30,30,0],'outExpo'], // flat whip forward
+  [.55, [-.10,-.40,-.32], U,       .6, [-35,15,0],'outQuint'],
+  [.85, null,             U,       0,  Z,'outQuint'],
   [1,   null,             U,       0,  Z]];
 const LEFT=[
   [0,   null,             U, 0,  Z],
-  [.22, [-.25,-.22,-.25], U, .6, Z,'outBack'],
-  [.35, [-.25,-.215,-.25],U, .6, Z],
-  [.55, [-.30,-.45,-.20], U, .4, Z,'smooth'],
-  [.70, [-.30,-.45,-.20], U, .4, Z],
-  [.95, null,             U, 0,  Z,'outQuint'],
+  [.18, [-.25,-.25,-.26], U, .5, Z,'outQuint'],
+  [.34, [-.30,-.42,-.22], U, .4, Z],
+  [.55, [-.30,-.42,-.22], U, .4, Z],
+  [.90, null,             U, 0,  Z,'outQuint'],
   [1,   null,             U, 0,  Z]];
 function pose(vs,root,arms){
   const R=arms.find(a=>a.side>0),L=arms.find(a=>a.side<0),p=act.p;if(p<0||!R||!L||!proto)return null;
   if(!view){view=proto.clone();view.scale.multiplyScalar(1.15);vs.add(view)}
   // weapon goes straight down, stays out of view, comes straight back up
-  const drop=.45*span(p,0,.15,'outQuint')*(1-span(p,RECOVER,1,'outQuint'));root.position.y-=drop;
+  const drop=.45*span(p,0,.12,'outQuint')*(1-span(p,RECOVER,.92,'outQuint'));root.position.y-=drop;
   const l=solve(vs,L,LEFT,p,drop),r=solve(vs,R,RIGHT,p,drop);
   view.visible=!thrown&&p>.02&&p<SPAWN&&!!(r&&r.hand);
-  if(view.visible)grip(view,r,R,new THREE.Vector3(...(p<.39?[-.5,.85,.1]:[0,.2,-1])),.09);
+  if(view.visible)grip(view,r,R,new THREE.Vector3(...(p<.24?[-.5,.85,.1]:[0,.2,-1])),.09);
   return[...(l?l.undo:[]),...(r?r.undo:[])]}
 const st=STIM.tick,sp=STIM.pose,sr=STIM.reset,sc=STIM.cancel;
 STIM.tick=dt=>{st(dt);tick(dt)};
