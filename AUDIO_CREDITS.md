@@ -1,0 +1,67 @@
+# Audio credits
+
+Audio: Free Firearm Sound Library by Still North Media / Ben Jaszczak (CC0). Magazine, bolt and casing sounds: "Tikka T3" from Restrained Freedom Firearms Soundpack (github.com/sakkaku/restrained-firearms-soundpack), CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ (trimmed, level-adjusted, re-encoded). Foley, impacts, UI: Kenney.nl (CC0). Wind: Moodist (Pixabay Content License / CC0).
+
+- `shot_out_1.mp3`: Free Firearm Sound Library (CC0): G_31P
+- `shot_in_1.mp3`: Free Firearm Sound Library (CC0): G_31P, room reflections added
+- `shot_out_2.mp3`: Free Firearm Sound Library (CC0): G_31P
+- `shot_in_2.mp3`: Free Firearm Sound Library (CC0): G_31P, room reflections added
+- `shot_out_3.mp3`: Free Firearm Sound Library (CC0): G_31P
+- `shot_in_3.mp3`: Free Firearm Sound Library (CC0): G_31P, room reflections added
+- `shot_far_1.mp3`: Free Firearm Sound Library (CC0): G_20P
+- `shot_far_2.mp3`: Free Firearm Sound Library (CC0): G_20P
+- `shot_far_3.mp3`: Free Firearm Sound Library (CC0): G_20P
+- `mag_out_1.mp3`: mo1.wav
+- `mag_in_1.mp3`: mi1.wav
+- `bolt_1.mp3`: bo1.wav
+- `shot_mech_1.mp3`: me1.wav
+- `casing_1.mp3`: c1.wav
+- `mag_out_2.mp3`: mo2.wav
+- `mag_in_2.mp3`: mi2.wav
+- `bolt_2.mp3`: bo2.wav
+- `shot_mech_2.mp3`: me2.wav
+- `casing_2.mp3`: c2.wav
+- `mag_out_3.mp3`: mo3.wav
+- `mag_in_3.mp3`: mi3.wav
+- `bolt_3.mp3`: bo3.wav
+- `shot_mech_3.mp3`: me3.wav
+- `casing_3.mp3`: c3.wav
+- `inspect_1.mp3`: Kenney (CC0): beltHandle1.ogg
+- `inspect_2.mp3`: Kenney (CC0): beltHandle2.ogg
+- `inspect_3.mp3`: Kenney (CC0): cloth1.ogg
+- `inspect_4.mp3`: Kenney (CC0): cloth2.ogg
+- `walk_1.mp3`: Kenney (CC0): footstep_concrete_000.ogg
+- `walk_2.mp3`: Kenney (CC0): footstep_concrete_001.ogg
+- `walk_3.mp3`: Kenney (CC0): footstep_concrete_002.ogg
+- `walk_4.mp3`: Kenney (CC0): footstep_concrete_003.ogg
+- `walk_5.mp3`: Kenney (CC0): footstep_concrete_004.ogg
+- `sprint_1.mp3`: Kenney (CC0): footstep_concrete_000.ogg
+- `sprint_2.mp3`: Kenney (CC0): footstep_concrete_001.ogg
+- `sprint_3.mp3`: Kenney (CC0): footstep_concrete_002.ogg
+- `sprint_4.mp3`: Kenney (CC0): footstep_concrete_003.ogg
+- `sprint_5.mp3`: Kenney (CC0): footstep_concrete_004.ogg
+- `slide_1.mp3`: Kenney (CC0): cloth3.ogg
+- `slide_2.mp3`: Kenney (CC0): cloth4.ogg
+- `jump_1.mp3`: Kenney (CC0): clothBelt.ogg
+- `jump_2.mp3`: Kenney (CC0): clothBelt2.ogg
+- `land_1.mp3`: Kenney (CC0): impactSoft_heavy_000.ogg
+- `land_2.mp3`: Kenney (CC0): impactSoft_heavy_001.ogg
+- `land_3.mp3`: Kenney (CC0): impactSoft_heavy_002.ogg
+- `land_4.mp3`: Kenney (CC0): impactSoft_heavy_003.ogg
+- `hit_world_1.mp3`: Kenney (CC0): impactGeneric_light_000.ogg
+- `hit_world_2.mp3`: Kenney (CC0): impactGeneric_light_001.ogg
+- `hit_world_3.mp3`: Kenney (CC0): impactGeneric_light_002.ogg
+- `hit_world_4.mp3`: Kenney (CC0): impactMetal_medium_000.ogg
+- `hit_world_5.mp3`: Kenney (CC0): impactMetal_medium_001.ogg
+- `hit_world_6.mp3`: Kenney (CC0): impactMetal_medium_002.ogg
+- `hit_body_1.mp3`: Kenney (CC0): impactPunch_medium_000.ogg
+- `hit_body_2.mp3`: Kenney (CC0): impactPunch_medium_001.ogg
+- `hit_body_3.mp3`: Kenney (CC0): impactPunch_medium_002.ogg
+- `hit_body_4.mp3`: Kenney (CC0): impactPunch_medium_003.ogg
+- `hitmarker_1.mp3`: Kenney (CC0): impactMetal_light_000.ogg
+- `hitmarker_2.mp3`: Kenney (CC0): impactMetal_light_001.ogg
+- `hitmarker_3.mp3`: Kenney (CC0): impactMetal_light_002.ogg
+- `ui_move_1.mp3`: Kenney (CC0): metalClick.ogg
+- `ui_ok_1.mp3`: Kenney (CC0): metalLatch.ogg
+- `amb_out_1.mp3`: Moodist wind.mp3 (Pixabay License or CC0)
+- `amb_in_1.mp3`: Moodist wind.mp3 (Pixabay License or CC0)
