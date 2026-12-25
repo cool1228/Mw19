@@ -39,32 +39,39 @@ function rebind(ref,vrm,fps){
   if(!fps&&head&&neck){const t=idx(/^Head$/);map.set(head,{t,D:new M4().makeTranslation(...tp(t).toArray()).multiply(neck.R).multiply(new M4().makeScale(k,k,k)).multiply(new M4().makeTranslation(...vp('C_Head').negate().toArray()))})}
   const find=b=>{for(;b;b=b.parent)if(map.has(b))return map.get(b);return map.values().next().value};
   const out=[];
-  vrm.traverse(o=>{if(!o.isSkinnedMesh)return;const g=o.geometry.clone(),P=g.attributes.position,J=g.attributes.skinIndex,W=g.attributes.skinWeight,m=o.skeleton.bones.map(find);
+  vrm.traverse(o=>{if(!o.isSkinnedMesh||(fps&&/HAIR/i.test([].concat(o.material)[0].name)))return;const g=o.geometry.clone(),P=g.attributes.position,J=g.attributes.skinIndex,W=g.attributes.skinWeight,m=o.skeleton.bones.map(find);
     const ji=new Uint16Array(P.count*4),p=new V3(),q=new V3(),sum=new V3();
     for(let i=0;i<P.count;i++){p.fromBufferAttribute(P,i).applyMatrix4(o.matrixWorld);sum.set(0,0,0);let tot=0;
       for(let c=0;c<4;c++){const w=W.array[i*4+c];if(!w)continue;const e=m[J.array[i*4+c]];sum.addScaledVector(q.copy(p).applyMatrix4(e.D),w);tot+=w;ji[i*4+c]=e.t}
       P.setXYZ(i,sum.x/tot,sum.y/tot,sum.z/tot)}
     g.setAttribute('skinIndex',new THREE.BufferAttribute(ji,4));g.computeVertexNormals();
     // solid, not see-through: no blending, only cut out fully clear texels (hair, lashes)
-    const mt=[].concat(o.material)[0].clone(),cut=!fps&&(mt.transparent||mt.alphaTest>0);mt.transparent=false;mt.opacity=1;mt.depthWrite=true;mt.alphaTest=cut?.5:0;mt.side=THREE.DoubleSide;mt.skinning=true;if(fps)mt.clippingPlanes=[].concat(ref.material)[0].clippingPlanes;
+    const om=[].concat(o.material)[0],cut=!fps&&(om.transparent||om.alphaTest>0),mt=new THREE.MeshStandardMaterial({map:om.map,color:0xb8b8b8,roughness:.85,metalness:0,side:THREE.DoubleSide,skinning:true,alphaTest:cut?.5:0});mt.name='aray';if(fps)mt.clippingPlanes=[].concat(ref.material)[0].clippingPlanes;
     const n=new THREE.SkinnedMesh(g,mt);n.frustumCulled=false;n.bind(skel,new M4());out.push(n)});
   return out}
 let armSet=null,bodySet=null;
-function make(refs,key,fps){const s={meshes:[],refs};load(key).then(v=>{for(const n of rebind(refs[0],v,fps)){refs[0].parent.add(n);s.meshes.push(n)}}).catch(e=>console.error('Aray',e));return s}
-function show(set){const ready=set.meshes.length>0;for(const m of set.meshes)m.visible=on;for(const m of set.refs)m.visible=!(on&&ready)}
-function frame(third){try{
-  if(src){if(!armSet){const r=[];src.traverse(o=>{if(o.isSkinnedMesh&&o.material.name=='royal_arms')r.push(o)});if(r.length&&on)armSet=make(r,'arms',true)}if(armSet)show(armSet)}
-  if(typeof model!='undefined'&&model){
-    if(!bodySet&&on&&third){const r=[];model.traverse(o=>{if(o.isSkinnedMesh&&o.visible)r.push(o)});if(r.length)bodySet=make(r,'body',false)}
-    if(bodySet){show(bodySet);model.traverse(o=>{if(o.isMesh&&!o.isSkinnedMesh){let p=o.parent,hand=false,onHead=false;for(;p&&p!==model;p=p.parent){if(/^hand_/.test(p.name))hand=true;if(p.name=='Head')onHead=true}if(onHead&&!hand)o.visible=!on}})}}
+// Royal is hidden through his materials: the game keeps switching mesh.visible back on, but never this.
+function make(ref,key,fps){const s={meshes:[]};load(key).then(v=>{for(const n of rebind(ref,v,fps)){n.userData.aray=1;ref.parent.add(n);s.meshes.push(n)}}).catch(e=>console.error('Aray',e));return s}
+const vis=(o,v)=>{for(const m of[].concat(o.material))m.visible=v};
+function frame(){try{
+  if(src){const r=[];src.traverse(o=>{if(o.isSkinnedMesh&&o.material.name=='royal_arms')r.push(o)});
+    if(r.length){if(!armSet&&on)armSet=make(r[0],'arms',true);if(armSet){const ready=armSet.meshes.length>0;armSet.meshes.forEach(m=>m.visible=on);r.forEach(o=>vis(o,!(on&&ready)))}}}
+  if(typeof model!='undefined'&&model){const all=[];model.traverse(o=>{if(o.isMesh&&!o.userData.aray)all.push(o)});
+    if(!bodySet&&on){let ref;for(const o of all)if(o.isSkinnedMesh&&(!ref||o.skeleton.bones.length>ref.skeleton.bones.length))ref=o;if(ref)bodySet=make(ref,'body',false)}
+    if(bodySet){const ready=bodySet.meshes.length>0;bodySet.meshes.forEach(m=>m.visible=on);
+      for(const o of all){let gun=false;for(let p=o.parent;p&&p!==model;p=p.parent)if(/^hand_/.test(p.name))gun=true;if(!gun){vis(o,!(on&&ready));o.userData.royal=1}}}}
 }catch(e){console.error('Aray',e)}}
+// the lobby model is Royal's own export (same bones, pose, idle clip), re-dressed as Aray
+function prepare(who){let ref;who.traverse(o=>{if(o.isSkinnedMesh&&!o.visible&&(!ref||o.skeleton.bones.length>ref.skeleton.bones.length))ref=o});
+  return async()=>{if(!on||!ref)return;const v=await load('body');who.updateMatrixWorld(true);const meshes=rebind(ref,v,false),royal=[];
+    who.traverse(o=>{if(o.isMesh)royal.push(o)});royal.forEach(o=>o.parent.remove(o));meshes.forEach(m=>who.add(m));who.updateMatrixWorld(true)}}
 const set=v=>{on=v;try{localStorage.setItem('op',v?'aray':'royal')}catch(_){}sync()};
 const text=(el,v)=>{if(el&&el.textContent!==v)el.textContent=v};
 // adds Aray to the lobby's Operators screen (inside its frame) and keeps the labels current
 // show the equipped operator as the big lobby model, using the lobby's own loader (it understands VRM bones)
 async function preview(f){const w=f.contentWindow,api=w&&w.LobbyAPI,want=on?'aray':'royal';
-  if(!api||!api.loadModel||f.arayBusy||(f.arayShown||'royal')===want||/Not loaded|unavailable/.test(api.assetStatus().operator))return;
-  f.arayBusy=true;try{const raw=on?Uint8Array.from(atob(ARAY_DATA.body),c=>c.charCodeAt(0)):new Uint8Array(await gameModel('character'));
+  if(typeof model=='undefined'||!model||!api||!api.loadModel||f.arayBusy||(f.arayShown||'royal')===want||/Not loaded|unavailable/.test(api.assetStatus().operator))return;
+  f.arayBusy=true;try{const raw=new Uint8Array(await gameModel('character'));
     const copy=new w.Uint8Array(raw.length);copy.set(raw);if(await api.loadModel('operator',copy.buffer))f.arayShown=want}catch(e){console.error('Aray preview',e)}f.arayBusy=false}
 // the pause menu has its own Operators list
 function pause(){const royal=[...document.querySelectorAll('.panel button.card')].find(b=>b.id!='aray-pause'&&/^Royal/.test(b.textContent));if(!royal)return;
@@ -84,4 +91,4 @@ function sync(){pause();for(const f of document.querySelectorAll('iframe')){try{
   for(const row of d.querySelectorAll('.info p'))if(row.firstChild&&row.firstChild.textContent=='Name')text(row.querySelector('b'),on?'Aray':'Royal')
 }catch(e){console.error('Aray list',e)}}}
 setInterval(sync,300);
-return{frame,rebind,load,arms(source){src=source;armSet=null;source.updateWorldMatrix(true,true);source.traverse(o=>{if(o.isBone)o.userData.rest=o.matrixWorld.clone()})}}})();
+return{frame,prepare,rebind,load,arms(source){src=source;armSet=null;source.updateWorldMatrix(true,true);source.traverse(o=>{if(o.isBone)o.userData.rest=o.matrixWorld.clone()})}}})();

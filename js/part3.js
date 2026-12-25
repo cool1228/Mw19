@@ -169,7 +169,7 @@ const lam=(m,col)=>new T.MeshLambertMaterial({map:m&&m.map||null,color:col!==und
   man.scene.position.set(-mid.x,-box.min.y,-mid.z);
   for(const[x,z]of(MAP.on?MAP.spots.slice(1).map(s=>[s[0],s[2]]):[[-12,14],[-24,20],[-38,26],[-20,38],[-10,28]])){
     const g=new T.Group(),m=man.scene.clone();g.add(m);g.scale.setScalar(k);
-    ray.set(V(x,MAP.on?MAP.spawn[1]+2:9,z),V(0,-1,0));const h=ray.intersectObjects(mapMeshes)[0];const y=h?h.point.y:1;
+    ray.set(V(x,MAP.on?MAP.spawn[1]+3:9,z),V(0,-1,0));const h=ray.intersectObjects(mapMeshes)[0];const y=h?h.point.y:1;
     g.position.set(x,y,z);g.rotation.y=Math.atan2(-4-x,4-z);scene.add(g);g.rotation.order='YXZ';dummies.push(Object.assign(V(x,y,z),{g,hp:100,down:0}))}
   model=chr.scene;scene.add(model);
   model.traverse(o=>{if(o.isSkinnedMesh){o.frustumCulled=false;o.material=new T.MeshLambertMaterial({color:o.name.includes('1')?0x2b3440:0x8c97a5,skinning:true})}
