@@ -1,7 +1,7 @@
 
 // ===== Input: stored settings, key bindings, controller =====
 const SET=(()=>{
-const ACT=[['forward','Forward','KeyW',-1],['back','Back','KeyS',-1],['left','Left','KeyA',-1],['right','Right','KeyD',-1],['jump','Jump','Space',0],['slide','Crouch / slide','KeyC',1],['sprint','Sprint (x2 tac)','ShiftLeft',10],['walk','Walk','KeyX',-1],['fire','Fire','',7],['ads','Aim','',6],['reload','Reload','KeyR',2],['inspect','Inspect','KeyI',3],['view','Change view','KeyV',8],['skin','Next skin','KeyG',12],['stim','Tactical Stim','KeyQ',13],['menu','Pause','Tab',9]];
+const ACT=[['forward','Forward','KeyW',-1],['back','Back','KeyS',-1],['left','Left','KeyA',-1],['right','Right','KeyD',-1],['jump','Jump','Space',0],['slide','Crouch / slide','KeyC',1],['sprint','Sprint (x2 tac)','ShiftLeft',10],['walk','Walk','KeyX',-1],['fire','Fire','',7],['ads','Aim','',6],['reload','Reload','KeyR',2],['inspect','Inspect','KeyI',3],['view','Change view','KeyV',8],['skin','Next skin','KeyG',12],['stim','Tactical Stim','KeyQ',13],['knife','Throwing Knife','KeyE',5],['menu','Pause','Tab',9]];
 const defs=()=>({mouse:1,touch:1,padX:1,padY:1,sensH:1,sensV:1,ads:1,touchAds:1,dead:.12,invert:false,
  sprintMode:'Hold',slideMode:'Press',adsMode:'Default',auto:false,swapMouse:false,
  res:1,fps:0,shadows:'Preset',aa:true,reflect:'Preset',ao:'Preset',fx:'High',shake:1,bob:1,
@@ -18,7 +18,7 @@ function release(){GUN.trigger=false;GUN.aimHold=false;if(moved){stick.x=stick.y
 function aim(down){if(C.adsMode=='Toggle'){if(down)GUN.aimToggle()}else GUN.aimHold=down}
 function act(a,down){if(a=='fire')GUN.trigger=down;else if(a=='ads')aim(down);else if(a=='slide'){if(down||C.slideMode=='Hold'&&slide>0)press('slide')}
   else if(!down)return;else if(a=='jump'||a=='view')press(a);else if(a=='sprint')padSprint=sprintTap();
-  else if(a=='reload')GUN.reloadNow();else if(a=='inspect')GUN.inspect();else if(a=='skin')GUN.nextSkin();else if(a=='stim')STIM.use()}
+  else if(a=='reload')GUN.reloadNow();else if(a=='inspect')GUN.inspect();else if(a=='skin')GUN.nextSkin();else if(a=='stim')STIM.use();else if(a=='knife')KNIFE.use()}
 function bind(kind,a,v){const map=C[kind],old=map[a];for(const k in map)if(map[k]===v)map[k]=old;map[a]=v;wait=null;save();UI.refresh()}
 addEventListener('keydown',e=>{if(wait&&wait[0]=='keys'){e.preventDefault();e.stopImmediatePropagation();if(e.code=='Escape'){wait=null;UI.refresh()}else bind('keys',wait[1],e.code);return}
   if(!window.UI)return;
