@@ -5,7 +5,8 @@ const CELL=6,grid=new Map(),big=[],meshes=[];let cache={},built=false;
 const M={on,spawn:[-4,1.05,4],spots:null};
 M.load=async()=>{
   const r=await fetch('js/rebirth.glb.gz');if(!r.ok)throw Error('map missing');
-  let buf=await r.arrayBuffer();const h=new Uint8Array(buf,0,2);
+  const rd=r.body.getReader(),parts=[];let n=0;for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);n+=value.length;window.LOADBAR&&LOADBAR(Math.min(1,n/17111451),'Downloading map')}
+  let buf=await new Blob(parts).arrayBuffer();const h=new Uint8Array(buf,0,2);
   if(h[0]==31&&h[1]==139)buf=await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   const g=await new Promise((ok,no)=>new THREE.GLTFLoader().parse(buf,'',ok,no));
   M.spots=g.parser.json.asset.extras.spots;const s=M.spots[0];M.spawn=[s[0],s[1]+.1,s[2]];
