@@ -35,13 +35,15 @@ function tick(dt){if((noteT-=dt)<=0)note.textContent='';
     else{const p=k.g.position;k.glow.material.opacity=.6+.3*Math.sin(performance.now()*.006);
       if(held<MAX&&Math.hypot(P.x-p.x,P.z-p.z)<1.4&&Math.abs(p.y-P.y)<1.6){held++;show();say('+1 Throwing Knife');drop(k)}}}}
 // right-hand throw: the left hand stays on the lowered weapon
-const DUR=.85,REL=.45,READY=.35,U=[-.1,1,-.2],KEYS=[[0,null,U,0],[.1,[.18,-.2,-.34],U,.85],[.17,[.25,-.36,-.3],U,.4],[.25,[.18,-.13,-.33],U,0],[.35,[.165,-.045,-.31],[0,.85,.5],0],[.4,[.18,0,-.28],[0,.55,.85],0],[.45,[.075,-.04,-.45],[0,.3,-1],.1],[.55,[-.01,-.18,-.4],[-.2,-.5,-1],.8],[.66,[.15,-.22,-.35],U,.6],[.75,null,U,.2],[DUR,null,U,0]];
+const DUR=.85,REL=.45,READY=.3,U=[-.1,1,-.2],KEYS=[
+// 0-6 release, 7-18 reveal from the right edge and brief pose, 19-27 compact throw, 28-33 clear, 34-51 recover
+[0,null,U,0],[.085,[.23,-.28,-.33],U,.7],[.12,[.38,-.21,-.31],U,0],[.2,[.195,-.102,-.31],U,0],[.3,[.186,-.096,-.31],U,0],[.38,[.212,-.058,-.29],[0,.7,.7],0],[.45,[.11,-.075,-.4],[0,.2,-1],.15],[.55,[.24,-.31,-.34],[0,0,-1],.7],[.63,[.2,-.25,-.35],U,.6],[.72,null,U,.15],[DUR,null,U,0]];
 function pose(vs,root,arms){const R=arms.find(a=>a.side>0),{ramp,wp,hand3,grip}=STIM.anim;if(!R||!proto)return null;
   if(!view){view=proto.clone();view.scale.multiplyScalar(1.15);vs.add(view)}
-  const down=ramp(t,0,.12)*(1-ramp(t,.55,.83));root.position.x-=.03*down;root.position.y-=.085*down;root.rotation.z+=.17*down;root.rotation.x-=.06*down;vs.updateMatrixWorld(true);
+  const down=ramp(t,0,.1)*(1-ramp(t,.55,.72)),y=t-.72,land=y>0&&t<.82?Math.sin(Math.PI*y/.1):0;root.position.x+=.02*down;root.position.y-=.1*down+land*.005;root.rotation.z-=.1*down;root.rotation.x-=.06*down-land*.012;vs.updateMatrixWorld(true);
   const s=ramp(wait,0,.15),sway=new THREE.Vector3(Math.sin(wait*2.3)*.004*s,Math.sin(wait*3.7)*.003*s,0);
   const r=hand3(vs,R,KEYS,t,wp(R.tip),sway);if(!r)return null;
-  view.visible=t>.17&&t<REL;if(view.visible)grip(view,r,R,new THREE.Vector3(...(t<.38?[0,1,.2]:[0,.2,-1])),.09);
+  view.visible=t>.1&&t<REL;if(view.visible)grip(view,r,R,new THREE.Vector3(...(t<.39?[0,1,.2]:[0,.2,-1])),.09);
   return r.undo}
 const st=STIM.tick,sp=STIM.pose,sr=STIM.reset;
 STIM.tick=dt=>{st(dt);tick(dt)};
