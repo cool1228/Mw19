@@ -18,7 +18,17 @@ function build(list){built=true;const t=new THREE.Triangle();
     for(let i=0;i<n;i+=3){tri(m,i,t);const x0=Math.floor(Math.min(t.a.x,t.b.x,t.c.x)/CELL),x1=Math.floor(Math.max(t.a.x,t.b.x,t.c.x)/CELL),z0=Math.floor(Math.min(t.a.z,t.b.z,t.c.z)/CELL),z1=Math.floor(Math.max(t.a.z,t.b.z,t.c.z)/CELL);
       if((x1-x0+1)*(z1-z0+1)>60){big.push({tri:tri(m,i,new THREE.Triangle())});continue}
       for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++){const k=x+','+z;let c=grid.get(k);if(!c)grid.set(k,c=[]);c.push(m,i)}}}}
-M.ready=list=>build(list);
+// Rays walk the same grid as collision, so a shot tests a few hundred triangles instead of 645,000
+const rt={tri:new THREE.Triangle()},hitP=new THREE.Vector3(),best=new THREE.Vector3();
+function cast(rc,out){const o=rc.ray.origin,d=rc.ray.direction;let dist=rc.far,face=null,obj=null;
+  const test=(m,t)=>{if(!rc.ray.intersectTriangle(t.a,t.b,t.c,false,hitP))return;const l=o.distanceTo(hitP);if(l<dist&&l>=rc.near){dist=l;best.copy(hitP);obj=meshes[m]||meshes[0];face={normal:t.getNormal(new THREE.Vector3())};if(face.normal.dot(d)>0)face.normal.negate()}};
+  for(const b of big)test(0,b.tri);
+  let x=Math.floor(o.x/CELL),z=Math.floor(o.z/CELL);const sx=d.x>0?1:-1,sz=d.z>0?1:-1,dx=d.x?Math.abs(CELL/d.x):Infinity,dz=d.z?Math.abs(CELL/d.z):Infinity;
+  let tx=d.x?((x+(d.x>0))*CELL-o.x)/d.x:Infinity,tz=d.z?((z+(d.z>0))*CELL-o.z)/d.z:Infinity,entry=0;
+  while(entry<=dist){const g=grid.get(x+','+z);if(g)for(let i=0;i<g.length;i+=2)test(g[i],tri(g[i],g[i+1],rt.tri));
+    if(tx<tz){entry=tx;tx+=dx;x+=sx}else{entry=tz;tz+=dz;z+=sz}if(entry==Infinity)break}
+  if(obj)out.push({distance:dist,point:best.clone(),object:obj,face})}
+M.ready=list=>{build(list);list.forEach((m,i)=>m.raycast=i?()=>{}:cast)};
 M.near=P=>{const out=big.slice();for(let x=Math.floor((P.x-.6)/CELL);x<=Math.floor((P.x+.6)/CELL);x++)for(let z=Math.floor((P.z-.6)/CELL);z<=Math.floor((P.z+.6)/CELL);z++){
   const k=x+','+z;let c=cache[k];if(!c){const g=grid.get(k)||[];c=cache[k]=[];for(let i=0;i<g.length;i+=2)c.push({tri:tri(g[i],g[i+1],new THREE.Triangle())})}for(const t of c)out.push(t)}return out};
 M.all=function*(){const t=new THREE.Triangle(),v={tri:t};for(let m=0;m<meshes.length;m++){const n=meshes[m].geometry.attributes.position.count;for(let i=0;i<n;i+=3){tri(m,i,t);yield v}}};
