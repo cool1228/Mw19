@@ -1,0 +1,42 @@
+import http.server, threading
+server=http.server.ThreadingHTTPServer(('127.0.0.1',0),http.server.SimpleHTTPRequestHandler)
+threading.Thread(target=server.serve_forever,daemon=True).start()
+from playwright.sync_api import sync_playwright
+p=sync_playwright().start()
+b=p.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox','--enable-unsafe-swiftshader'])
+t=b.new_page(viewport=dict(width=844,height=390),has_touch=True,is_mobile=True)
+errors=[]
+t.on("pageerror",lambda e:errors.append(e))
+t.on('pageerror',lambda e:print('ERROR',e.stack[:400]))
+t.on('console',lambda m:print(m.text[:200]) if m.type=='error' or len(m.text)<25 else None)
+t.add_init_script("if(self!==top){const raf=requestAnimationFrame.bind(window);window.requestAnimationFrame=f=>raf(t=>{if(f.name!=='frame')f(t)})}")
+t.add_init_script("localStorage.setItem('op','aray')")
+t.goto(f'http://127.0.0.1:{server.server_port}')
+t.wait_for_function('window.UI && window.GS && GUN.vm.world',timeout=90000)
+ev=t.evaluate
+ev("window.origRAF=requestAnimationFrame;window.requestAnimationFrame=f=>f.name==='frame'?0:origRAF(f);true")
+def fail(route):
+    route.fulfill(status=404)
+def lobby():
+    ev("""()=>{UI.pause();document.querySelector('[data-a="lobby"]').click()}""")
+    assert ev("UI.mode==='lobby'")
+t.route('**/sten.glb',fail)
+ev("""async()=>{let s=Loadouts.read();s.gun='sten';Loadouts.write(s);await UI.play()}""")
+assert ev("UI.mode==='game'&&GS.gun==='mp5'&&Loadouts.read().gun==='sten'")
+print('Missing STEN recovered')
+t.unroute('**/sten.glb')
+lobby()
+ev('UI.play()')
+assert ev("GS.gun==='sten'&&GS.sideMag!==null")
+lobby()
+t.route('**/optic_rd222x1.glb',fail)
+ev("""async()=>{let s=Loadouts.read();s.gun='mp5';s.pick={optic:'rd222'};Loadouts.write(s);await UI.play()}""")
+assert ev("GS.gun==='mp5'&&GUN.state[0]===30&&Loadouts.read().pick.optic==='rd222'")
+print('MP5 spawn after attachment failure')
+t.unroute('**/optic_rd222x1.glb')
+lobby()
+ev('UI.play()')
+print(ev("UI.mode"))
+assert ev("UI.mode==='game'&&GS.gun==='mp5'")
+b.close()
+assert not errors

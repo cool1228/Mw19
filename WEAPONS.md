@@ -25,3 +25,22 @@ The supplied file has 44 nodes, 21 meshes, two material sets, eight 1024-square 
 ## Save model
 
 The lobby selects a slot. Loadouts reads a detached draft from weaponSlots, migrating legacy gunsmith and lobby settings. Save commits the selected primary, weapon-specific options, finish and fit adjustments. Back discards the draft. A match swap uses transient ammunition and never promotes the secondary to saved primary. Use 2 or the on-screen swap control. Q belongs to Stim. Rebirth downloads on selection. Frame-limit controls remain in the original settings.
+
+## Second pass
+
+The pre-overhaul checkpoint is `recovery/e80d3a7`. Run `git worktree add ../Mw19-before-bench recovery/e80d3a7` to inspect the previous build. Fresh profiles use Aray and a factory finish. Existing operator selections persist independently of finishes.
+
+The new layout lives in js/bench.js. Keep data-k commands synchronized with the dispatcher in js/gunsmith.js. The live assembly, loadout image and held lobby copy share mounted geometry. Keep the receiver origin stable when changing accessories. Derive mount faces from transformed vertices. Check both cameras with the final finish applied. Do not reuse a PMREM output across WebGL contexts.
+
+The supplied 1P87 uses a single material. WeaponAssets.prepare splits faces 3148 through 3151 into a transparent pane before caching the model. If the asset is re-exported, check the index buffer again and update tests/registry.cjs. Prefer named lens geometry on future imports.
+
+### Browser checks
+
+Run each script from the repository root with Python Playwright and /usr/bin/chromium. Each starts a temporary loopback server. Run sequentially on software rendering.
+
+- `python tests/recovery.py` injects missing model and optic responses, checks fallback, then restores the routes and retries match entry.
+- `python tests/handling.py` steps the first-person controller, saves isolated STEN poses and sight pictures under /tmp, switches weapons and mounts the registered MP5 options. The flat background isolates the viewmodel.
+- `python tests/bench.py` invokes Gunsmith actions at two viewport sizes, waits for the optic thumbnails, saves the STEN, then discards a reset.
+- `python tests/touch.py` uses Playwright taps to switch slots, save and reload the page.
+
+The harness suppresses the decorative lobby frame callback. The handling and recovery scripts also control gameplay frames. These runs cannot measure sustained FPS, full lobby animation, hardware memory pressure or Safari compatibility.

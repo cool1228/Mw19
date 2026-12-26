@@ -29,6 +29,22 @@ async function run(){
       j.images=[];j.textures=[]
       b.fill(32,20,20+n);Buffer.from(JSON.stringify(j)).copy(b,20)
       const gltf=await new Promise((ok,no)=>new THREE.GLTFLoader().parse(b.buffer.slice(b.byteOffset,b.byteOffset+b.length),'',ok,no))
+      // Check the lens topology before the runtime splits this specific export.
+      if(a.file==='optic_sight1p87_x1_5'){
+        const index=gltf.scene.getObjectByProperty('isMesh',true).geometry.index
+        assert.equal(index.count,9792)
+        assert.equal(index.getX(3148*3),4274)
+        const load=THREE.GLTFLoader.prototype.loadAsync
+        THREE.GLTFLoader.prototype.loadAsync=async()=>gltf
+        try{
+          const scene=await WeaponAssets.load(a.file)
+          const frame=scene.getObjectByProperty('isMesh',true)
+          assert.equal(frame.geometry.index.count,9780)
+          const lens=frame.children.find(o=>o.material?.name==='glass')
+          assert(lens.material.transparent && !lens.material.depthWrite)
+          assert.equal(lens.geometry.index.count,12)
+        }finally{THREE.GLTFLoader.prototype.loadAsync=load}
+      }
       models.set(a.file,gltf.scene)
     }
     const part=Attachments.mesh(models.get(a.file),[id])
