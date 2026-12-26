@@ -76,6 +76,7 @@ html body #pz{width:42px;height:42px;background:#131417c0;border:1px solid #ffff
 <script type="text/x-run" data-src="js/gunsmith.js" data-size="8000"></script><script type="text/x-run" data-src="js/hud.js" data-size="3000"></script>
 <script type="text/x-run" data-src="js/impacts.js" data-size="3000"></script>
 <script type="text/x-run" data-src="js/ground.js" data-size="4000"></script>
+<script type="text/x-run" data-src="js/twilight.js" data-size="4000"></script>
 <script type="text/x-run" data-src="js/quality.js" data-size="6500"></script>
 <script type="text/x-run" data-src="js/map.js" data-size="6000"></script><script type="text/x-run" data-src="js/water.js" data-size="4000"></script><script type="text/x-run" data-src="js/part3.js" data-size="2215522"></script>
 <script type="text/x-run" data-src="vendor/GLTFExporter.js" data-size="70000"></script>
@@ -214,7 +215,7 @@ function kill(head){const d=document.createElement('div');d.textContent=`You ▸
 
 // ---------- state ----------
 function fit(){R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();place();dirty=true}
-function set(m){SET.release();for(const k in keys)keys[k]=0;stick.x=stick.y=0;touchSprint=false;mode=m;window.UI.mode=m;
+function set(m){if(m!=='game')window.resetSwapInput?.();SET.release();for(const k in keys)keys[k]=0;stick.x=stick.y=0;touchSprint=false;mode=m;window.UI.mode=m;
   document.body.classList.toggle('playing',m=='game');$('dot').style.display=m=='game'?'':'none';SFX.menu(m!='game');SET.wait=null;render()}
 async function play(){await GS.restore();GUN.calm();window.STIM&&STIM.reset();borrow(false);gunPreview(false);P.set(...MAP.spawn);vel.set(0,0,0);yaw=2.36;pitch=0;third=!!SET.C.third;slide=0;crouch=false;for(const d of dummies){d.hp=100;d.down=0;d.g.rotation.x=0}feed.innerHTML='';GUN.refill();resume()}
 function resume(){set('game');lock()}

@@ -157,7 +157,7 @@ function setSkin(i){skin=i%SKINS.length;for(const g of[rig,world])g&&g.traverse(
     old.dispose();delete mats[key]
   }
   hud();return Promise.resolve(window.GS&&GS.refresh()).then(()=>window.__gfx?.mats())}
-window.GSAMMO=next=>{const prev=[ammo,reserve];[ammo,reserve]=next||[cfg.mag,cfg.reserve];reload=0;hud();return prev};
+window.GSAMMO=next=>{const prev=[ammo,reserve];[ammo,reserve]=next||[cfg.mag,cfg.reserve];reload=shot=flashT=0;inT=-1;inW=0;hud();return prev};
 function keepSkin(i){GS.changeFinish(i%SKINS.length)}
 const hud=()=>{if(ready)$g('ammo').textContent=(reload>0?'Reloading':ammo+' / '+reserve)+'  |  '+cfg.name+', '+SKINS[skin].name};
 function startReload(){if(!ready||GS.switching||STIM.active||reload>0||ammo>=cfg.mag)return;if(!reserve)reserve=cfg.reserve;reload=cfg.reload;SFX.reload();if(GS.gun!=='sten'&&acts.reload){const x=acts.reload;x.reset().play();x.timeScale=x.getClip().duration/cfg.reload}hud()}
@@ -201,7 +201,7 @@ function shoot(){ammo--;SFX.shot();if(GS.gun!=='sten'&&acts.fire){acts.fire.rese
   fxShot(dir,best,!!hit,best<cfg.range);if(best<cfg.range)SFX.impact(cam.position.clone().addScaledVector(dir,best),!!hit);
   const up=cfg.recoil.v*(1-.3*a);pitch=Math.min(1.45,pitch+up);debt+=up*.6;yaw+=(Math.random()-.5)*cfg.recoil.h*(1-.3*a);kvz+=cfg.recoil.kick*14;hud()}
 function update(dt){if(!ready)return;
-  const want=(aimHeld||aimTog)&&reload<=0&&!STIM.active&&slide>=0;
+  const want=!GS.switching&&(aimHeld||aimTog)&&reload<=0&&!STIM.active&&slide>=0;
   const k=(r)=>1-Math.exp(-r*dt);
   a=Math.max(0,Math.min(1,a+(want?dt:-dt)/(cfg.adsTime||.14)));side=(Math.cos(yaw)*vel.x-Math.sin(yaw)*vel.z)/9;fwd=(-Math.sin(yaw)*vel.x-Math.cos(yaw)*vel.z)/9;st+=(side-st)*k(28);mv+=((grounded&&slide<=0?Math.min(1,Math.hypot(vel.x,vel.z)/5):0)-mv)*k(20);
   if(grounded!==wasG){if(grounded)S.jy[1]-=.55;else if(vel.y>2)S.jy[1]+=.4;wasG=grounded}

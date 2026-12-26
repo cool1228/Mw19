@@ -287,7 +287,7 @@ function mapShader(m,id){
       ${ao?`
         vec2 c=wP.xz+n.xz*.5;float occ=0.;
         ${taps.join('\n')}
-        float contact=1.-.4*occ/${ao}.0;
+        float contact=1.-${detail===3?.55:.4}*occ/${ao}.0;
         gl_FragColor.rgb*=mix(contact,1.,smoothstep(24.,85.,dist));`:''}
       ${earth?`
         float patchValue=.48+.24*sin(wP.x*.83+sin(wP.z))+.24*cos(wP.z*.66-wP.x*.38);
@@ -303,15 +303,15 @@ function mapShader(m,id){
         float h=texture2D(map,uv).g;
         vec2 slope=vec2(texture2D(map,uv+dx).g,texture2D(map,uv+dx.yx).g)-h;
         vec3 bump=normalize(n-vec3(slope.x,0.,slope.y)*1.6);
-        vec3 halfway=normalize(normalize(vec3(18.,42.,29.))-normalize(eyeRay));
+        vec3 halfway=normalize(normalize(vec3(-22.,24.,47.))-normalize(eyeRay));
         float glint=pow(max(0.,dot(halfway,bump)),mix(12.,46.,h));
         float micro=clamp(.82+.32*h-dot(slope,vec2(.56,.84))+.18*glint,.68,1.32);
         gl_FragColor.rgb*=mix(micro,1.,smoothstep(5.,32.,dist));`:''}
       ${sea&&detail>=2?'if(wP.y<1.8)gl_FragColor.rgb+=vec3(.15,.23,.23)*caustic(wP.xz+wP.y*.3,uT)*(1.-smoothstep(.5,1.8,wP.y));':''}
       ${scattering?`
-        float scatter=pow(max(0.,dot(normalize(eyeRay),normalize(vec3(18.,42.,29.)))),6.);
+        float scatter=pow(max(0.,dot(normalize(eyeRay),normalize(vec3(-22.,24.,47.)))),6.);
         float depth=(1.-exp(-dist*.009))*exp(-max(wP.y,0.)*.025);
-        gl_FragColor.rgb+=vec3(.95,.81,.64)*depth*(.048+scatter*.39);`:''}
+        gl_FragColor.rgb+=vec3(.92,.55,.47)*depth*(.038+scatter*.32);`:''}
       }
       #include <tonemapping_fragment>`)
   }
@@ -325,7 +325,7 @@ function mats(){
     for(const m of [].concat(o.material)){
       if(!m.isMeshStandardMaterial)continue
       const cloth=m.name==='royal_arms'||m.name==='aray'
-      m.envMapIntensity=cloth?.14:q.env
+      m.envMapIntensity=m.name==="aray"?.045:cloth?.14:q.env
       if(cloth){m.metalness=0;m.roughness=Math.max(.62,m.roughness);if(m.isMeshPhysicalMaterial)m.clearcoat=0}
     }
   })
@@ -336,8 +336,8 @@ function apply(n){
   try{localStorage.setItem('gfx',n)}catch(_){}
   document.getElementById('lobbyframe')?.contentWindow?.dispatchEvent(new Event('sync-graphics'))
   cam.far=q.far;cam.updateProjectionMatrix();scene.fog.density=q.fog
-  sun.intensity=1.06;hemi.intensity=.73;R.toneMappingExposure=q.exposure
-  sky.material.uniforms.haze.value=+q.scattering
+  sun.intensity=.97;hemi.intensity=.68;R.toneMappingExposure=q.exposure
+  Twilight.uniforms.uHaze.value=+q.scattering;Twilight.uniforms.uTier.value=q.detail
   const an=Math.min(q.an,R.capabilities.getMaxAnisotropy());for(const m of mapMeshes){const x=m.material.map;if(x&&x.anisotropy!=an){x.anisotropy=an;x.needsUpdate=true}}
   R.shadowMap.enabled=!!q.sh;sun.castShadow=!!q.sh
   const sc=sun.shadow.camera
@@ -354,20 +354,11 @@ function apply(n){
 function init(){const v=GUN.vm;window.ARAY?.frame();
   R.toneMapping=T.CustomToneMapping;R.toneMappingExposure=1.0;R.shadowMap.type=T.PCFSoftShadowMap;
   scene.traverse(o=>{if(o.isHemisphereLight)hemi=o;else if(o.isDirectionalLight)sun=o});
-  hemi.color.set(0xcfe0ff);hemi.groundColor.set(0x6a5340);hemi.intensity=.72;sun.color.set(0xffe9c8);sun.intensity=.95;
+  hemi.color.set(0x9bbcf2);hemi.groundColor.set(0x675769);hemi.intensity=.72;sun.color.set(0xffc99d);sun.intensity=.95;
   scene.add(sun.target);const c=sun.shadow.camera;c.left=c.bottom=-28;c.right=c.top=28;c.near=1;c.far=130;sun.shadow.bias=-.0004;sun.shadow.normalBias=.04;
-  scene.fog=new T.FogExp2(0xb4c4d2,.0065);
-  sky=new T.Mesh(new T.SphereGeometry(200,24,12),new T.ShaderMaterial({uniforms:{haze:{value:0}},side:T.BackSide,depthWrite:false,fog:false,
-    vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
-    fragmentShader:`varying vec3 d; uniform float haze;
-      void main(){
-        vec3 ray=normalize(d);
-        float h=max(ray.y,0.),mu=max(dot(ray,normalize(vec3(18.,42.,29.))),0.);
-        vec3 sky=mix(vec3(.71,.77,.81),vec3(.22,.39,.57),pow(h,.57));
-        sky+=vec3(1.,.87,.68)*(.43*pow(mu,150.)+.75*smoothstep(.9998,.99998,mu)+haze*.21*pow(mu,7.));
-        gl_FragColor=vec4(sky,1.);
-      }`}));
-  sky.renderOrder=-1;sky.frustumCulled=false;scene.add(sky);
+  scene.fog=new T.FogExp2(0xa49bb3,.0065);
+  sky=Twilight.create()
+  scene.add(sky)
   for(const next of Object.values(levels)){
     bindLevel(next)
     sea=null
@@ -415,9 +406,9 @@ function lighting(){
     else if(light.isDirectionalLight&&light.position.y===2)light.intensity=.61-.40*shelter
   }
 }
-function frame(){if(!ready)return;lighting();sky.position.copy(cam.position);if(MAP.on){MAP.detail(cam.position,Q().range);Ground.update(cam,Q())}
+function frame(){if(!ready)return;lighting();sky.position.copy(cam.position);Twilight.uniforms.uDrift.value=performance.now()*.000001;if(MAP.on){MAP.detail(cam.position,Q().range);Ground.update(cam,Q())}
   // the shadow map is redrawn only when something it shows has moved, which keeps soft shadows affordable
-  const x=Math.round(cam.position.x/4)*4,y=Math.round((cam.position.y-1.6)/4)*4,z=Math.round(cam.position.z/4)*4;sun.target.position.set(x,y,z);sun.position.set(x+18,y+42,z+29);
+  const x=Math.round(cam.position.x/4)*4,y=Math.round((cam.position.y-1.6)/4)*4,z=Math.round(cam.position.z/4)*4;sun.target.position.set(x,y,z);sun.position.set(x-22,y+24,z+47);
   if(!Q().sh){if(sea)WATER.render();return}
   model.traverse(o=>{if(o.isMesh)o.castShadow=third});const w=GUN.vm.world;w&&w.traverse(o=>{if(o.isMesh&&o.material.blending!=T.AdditiveBlending)o.castShadow=third});
   const key=[x,y,z,third].join(),moving=dummies.some(d=>Math.abs(d.g.rotation.x)>.01&&Math.abs(d.g.rotation.x+1.5)>.01);

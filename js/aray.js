@@ -80,10 +80,19 @@ function rebind(ref,vrm,fps){
     g.setAttribute('skinIndex',new THREE.BufferAttribute(ji,4));g.deleteAttribute('tangent');g.computeVertexNormals();
     // solid, not see-through: no blending, only cut out fully clear texels (hair, lashes)
     const om=[].concat(o.material)[0],cut=!fps&&(om.transparent||om.alphaTest>0),mt=new THREE.MeshStandardMaterial({map:om.map,color:0xb8b8b8,roughness:.85,metalness:0,side:THREE.DoubleSide,skinning:true,alphaTest:cut?.5:0});mt.name='aray';if(fps){
-      // Very pale source albedo (mean sRGB 232/217/209). Calibrate
-      // diffuse reflectance in linear space while retaining the skin texture.
-      mt.color.copy(om.color).multiply(new THREE.Color(.71,.60,.54));mt.normalMap=om.normalMap;mt.normalScale.copy(om.normalScale)
-      mt.envMapIntensity=.12;mt.roughness=om.roughness;mt.roughnessMap=om.roughnessMap;mt.aoMap=om.aoMap
+      // Neutral white with the original texture variation and normal detail.
+      mt.color.copy(om.color);mt.normalMap=om.normalMap;mt.normalScale.copy(om.normalScale)
+      mt.envMapIntensity=.045;mt.roughness=1;mt.roughnessMap=om.roughnessMap;mt.aoMap=om.aoMap
+      mt.onBeforeCompile=shader=>{
+        shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+          #include <map_fragment>
+          float value=dot(diffuseColor.rgb,vec3(.2126,.7152,.0722));
+          diffuseColor.rgb=mix(value*vec3(.99,1.,1.025),diffuseColor.rgb,.07);
+        `).replace('#include <roughnessmap_fragment>',`
+          #include <roughnessmap_fragment>
+          roughnessFactor=.69+.28*roughnessFactor;
+        `)
+      }
     }
     if(fps)mt.clippingPlanes=[].concat(ref.material)[0].clippingPlanes;
     const n=new THREE.SkinnedMesh(g,mt);n.name=om.name;n.frustumCulled=false;n.bind(skel,new M4());out.push(n)});

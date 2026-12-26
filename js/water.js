@@ -9,9 +9,9 @@ float cell(vec2 p,float t){vec2 i=floor(p),f=fract(p);float a=8.0,b=8.0;
 float caustic(vec2 p,float t){float c=1.0-smoothstep(0.0,0.22,cell(p*0.55+vec2(t*0.12,0.0),t));c*=1.0-smoothstep(0.0,0.35,cell(p*0.8-vec2(0.0,t*0.09),t*1.3));return c;}`;
 let mesh,target,mirror,level=0,size=0;
 const matrix=new THREE.Matrix4(),mat=new THREE.ShaderMaterial({transparent:true,side:THREE.DoubleSide,
-  uniforms:{uT:time,uMap:{value:null},uM:{value:matrix},uOn:{value:0},uFog:{value:new THREE.Color()},uDen:{value:0}},
+  uniforms:{...Twilight.uniforms,uT:time,uMap:{value:null},uM:{value:matrix},uOn:{value:0},uFog:{value:new THREE.Color()},uDen:{value:0}},
   vertexShader:`uniform mat4 uM;varying vec4 rc;varying vec3 w;void main(){vec4 p=modelMatrix*vec4(position,1.0);w=p.xyz;rc=uM*p;gl_Position=projectionMatrix*viewMatrix*p;}`,
-  fragmentShader:`uniform float uT,uOn,uDen;uniform sampler2D uMap;uniform vec3 uFog;varying vec4 rc;varying vec3 w;${glsl}
+  fragmentShader:`uniform float uT,uOn,uDen;uniform sampler2D uMap;uniform vec3 uFog;varying vec4 rc;varying vec3 w;${glsl}${Twilight.glsl}
   float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(cHash(i).x,cHash(i+vec2(1,0)).x,f.x),mix(cHash(i+vec2(0,1)).x,cHash(i+vec2(1,1)).x,f.x),f.y);}
   float wave(vec2 p){vec2 flow=vec2(uT*0.9,uT*0.35);return noise((p-flow)*0.45)*0.6+noise((p-flow*1.6)*1.3+7.0)*0.3+noise((p+flow*0.5)*3.1)*0.1;}
   void main(){
@@ -19,11 +19,11 @@ const matrix=new THREE.Matrix4(),mat=new THREE.ShaderMaterial({transparent:true,
     float e=0.15,h=wave(w.xz),bump=0.9/(1.0+dist*0.02);
     vec3 n=normalize(vec3((h-wave(w.xz+vec2(e,0)))*bump/e,1.0,(h-wave(w.xz+vec2(0,e)))*bump/e));
     float fres=0.04+0.96*pow(1.0-clamp(dot(n,V),0.0,1.0),5.0);
-    vec3 R=reflect(-V,n),sky=mix(vec3(0.48,0.59,0.67),vec3(0.07,0.19,0.45),pow(max(R.y,0.0),0.6));
+    vec3 R=reflect(-V,n),sky=pow(dusk(R),vec3(2.2));
     vec3 refl=uOn>0.5?texture2DProj(uMap,vec4(rc.xy+n.xz*rc.w*0.035,rc.zw)).rgb:sky;
     vec3 col=mix(vec3(0.004,0.055,0.065),refl,clamp(fres+0.06,0.0,1.0));
     col+=vec3(0.25,0.45,0.42)*caustic(w.xz+n.xz*1.5,uT)*0.5/(1.0+dist*0.025);
-    col+=vec3(1.0,0.9,0.7)*pow(max(dot(R,normalize(vec3(0.33,0.77,0.54))),0.0),180.0);
+    col+=vec3(1.0,0.9,0.7)*pow(max(dot(R,normalize(vec3(-.47,.115,1.))),0.0),180.0);
     col=mix(col,uFog,1.0-exp(-uDen*uDen*dist*dist));
     gl_FragColor=vec4(col,mix(0.82,1.0,clamp(fres*3.0,0.0,1.0)));
     #include <tonemapping_fragment>

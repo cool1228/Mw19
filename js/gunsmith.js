@@ -308,7 +308,7 @@ async function swap(){
     if(to==='sten')files.push('sten')
     try{await Promise.all(files.map(WeaponAssets.load))}
     catch(error){console.warn('Swap cancelled',error);notify('Weapon unavailable · Current weapon retained');return}
-    if(revision!==gen)return
+    if(revision!==gen||(playing&&UI.mode!=='game'))return
     save.guns[from]=save.pick
     save.pick=save.guns[to]||{}
     save.gun=to

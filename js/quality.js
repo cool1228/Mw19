@@ -2,13 +2,15 @@
 window.Quality=(()=>{
  const tiers=['Low','Medium','High','Ultra'],choices=tiers.join('|'),toggle='Off|On',C=SET.C
  const mobile=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>1
+ // Bound large targets on touch GPUs even when Ultra is explicitly selected.
+ const budgets=mobile?[700000,1250000,1900000,2600000]:[1200000,2400000,4700000,8400000]
  const level=n=>Math.max(0,tiers.indexOf(n))
  const yn=b=>b?'On':'Off'
  const custom=()=>C.graphics||{}
  function rows(name=GFX.name){
    const i=level(name),over=custom()
    const rows=[
-     ['Preset',Object.keys(over).length?'Custom':name,choices+'|Custom','Custom keeps the current settings as a starting point.'],
+     ['Preset',Object.keys(over).length?'Custom':name,choices+'|Custom','Low for older devices, Medium for balanced play, High for desktop detail and Ultra for maximum quality on powerful PCs.'],
      ['Resolution scale',Math.round(C.res*100),[50,100,5],'Percentage of the preset pixel budget.'],
      ['FPS limit',String(C.fps||'Unlimited'),'30|60|90|120|144|Unlimited'],
      ['Adaptive quality',yn(mobile),toggle,'Adjusts resolution after sustained frame pressure.'],
@@ -19,8 +21,8 @@ window.Quality=(()=>{
      ['Ambient occlusion',C.ao==='Preset'?yn(i):C.ao,toggle],
      ['Reflection quality',C.reflect==='Off'?'Low':C.reflect==='On'?'High':name,choices,'Weapon reflections and ocean mirror quality.'],
      ['Atmosphere',yn(i),toggle],['Volumetric lighting',yn(i>=2),toggle,'Approximate sun scattering through low haze.'],
-     ['Vegetation density',[0,35,70,100][i],[0,100,5]],
-     ['Vegetation distance',[18,28,44,64][i],[10,80,2]],
+     ['Vegetation density',[0,28,62,100][i],[0,100,5]],
+     ['Vegetation distance',[18,26,46,76][i],[10,80,2]],
      ['Environmental detail',name,choices,'Mesh detail distance and surface relief.'],
      ['Particle quality',C.fx==='Low'?'Low':name,choices],
      ['Bloom',yn(i>=2),toggle,'Local glow on bright flashes and impact sparks.'],
@@ -41,10 +43,10 @@ window.Quality=(()=>{
  }
  function read(name){
    const o=Object.fromEntries(rows(name)),i=level(name),ref=level(o['Reflection quality']),detail=level(o['Environmental detail'])
-   return {pr:[.7,MAP.on?.82:1,1.25,1.65][i],sh:o['Shadow quality']==='Off'?0:[0,768,1536,mobile?2048:3072][level(o['Shadow quality'])],
-     radius:o['Shadow distance'],ao:o['Ambient occlusion']==='On'?[3,3,6,10][i]:0,
-     an:[1,4,8,16][level(o['Texture quality'])],detail,range:[10,18,32,55][detail],
-     rf:[0,0,192,384][ref],env:[.42,.62,.82,1][ref],far:[240,360,550,850][i],
+   return {pixels:budgets[i],pr:[.7,MAP.on?.82:1,mobile?1.25:1.4,mobile?1.7:2][i],sh:o['Shadow quality']==='Off'?0:[0,768,mobile?1536:2048,mobile?2048:4096][level(o['Shadow quality'])],
+     radius:o['Shadow distance'],ao:o['Ambient occlusion']==='On'?[3,3,7,14][i]:0,
+     an:[1,4,8,16][level(o['Texture quality'])],detail,range:[10,18,38,85][detail],
+     rf:[0,0,mobile?192:384,mobile?384:768][ref],env:[.42,.62,.82,1][ref],far:[240,360,550,850][i],
      fog:o.Atmosphere==='On'?[.009,.007,.005,.004][i]:.002,
      scattering:o['Volumetric lighting']==='On',bloom:o.Bloom==='On',particles:level(o['Particle quality']),
      adaptive:o['Adaptive quality']==='On',exposure:2**((o.Brightness-50)/65),
@@ -62,11 +64,11 @@ window.Quality=(()=>{
  addEventListener('error',e=>failure(e.error||e.message))
  addEventListener('unhandledrejection',e=>failure(e.reason))
  function resize(){
-   const budget=(mobile?2300000:5500000)/(innerWidth*innerHeight)
-   const ratio=Math.min(active.pr*scale*C.res,Math.sqrt(budget),R.capabilities.maxTextureSize/Math.max(innerWidth,innerHeight))
+   const budget=active.pixels/(innerWidth*innerHeight)
+   const ratio=Math.min(active.pr,Math.sqrt(budget),R.capabilities.maxTextureSize/Math.max(innerWidth,innerHeight))*scale*C.res
    if(Math.abs(R.getPixelRatio()-ratio)>.001)R.setPixelRatio(ratio)
  }
- function use(name){active=read(name);scale=1;count=total=last=good=0;resize();return active}
+ function use(name){active=read(name);active.sh=Math.min(active.sh,R.capabilities.maxTextureSize);scale=1;count=total=last=good=0;resize();return active}
  function report(event){
    const {memory,render,programs}=R.info
    const sample={event,at:Date.now(),map:MAP.on?'rebirth':'arena',preset:GFX.name,scale,
