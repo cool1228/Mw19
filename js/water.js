@@ -30,7 +30,7 @@ const matrix=new THREE.Matrix4(),mat=new THREE.ShaderMaterial({transparent:true,
     #include <encodings_fragment>
   }`});
 function init(m){mesh=m;mesh.material=mat;mesh.castShadow=mesh.receiveShadow=false;level=new THREE.Box3().setFromObject(mesh).max.y;mirror=new THREE.PerspectiveCamera()}
-function quality(px){size=px;mat.uniforms.uOn.value=px?1:0;target&&target.dispose();target=null;if(px){target=new THREE.WebGLRenderTarget(px,px);mat.uniforms.uMap.value=target.texture}}
+function quality(px){if(px===size)return;size=px;mat.uniforms.uMap.value=null;mat.uniforms.uOn.value=px?1:0;target&&target.dispose();target=null;if(px){target=new THREE.WebGLRenderTarget(px,px);mat.uniforms.uMap.value=target.texture}}
 const pos=new THREE.Vector3(),dir=new THREE.Vector3(),up=new THREE.Vector3(),plane=new THREE.Plane(),clip=new THREE.Vector4(),q=new THREE.Vector4();
 function render(){if(!mesh)return;time.value=performance.now()*.001%3600;mat.uniforms.uFog.value.copy(scene.fog.color);mat.uniforms.uDen.value=scene.fog.density;
   if(!size||cam.position.y<=level)return;cam.updateMatrixWorld();

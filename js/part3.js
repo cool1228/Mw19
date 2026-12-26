@@ -35,7 +35,7 @@ R.domElement.addEventListener('webglcontextlost',event=>{
   console.warn('WebGL context lost. Match paused pending restoration.')
 })
 R.domElement.addEventListener('webglcontextrestored',()=>{
-  GFX.apply(GFX.name)
+  GUN.restoreProbe();GFX.apply(GFX.name)
   window.UI?.refresh()
 })
 const ptr=new Map(),el=R.domElement;
@@ -163,6 +163,7 @@ const ray=new T.Raycaster();let bob=0,last=0,fps=60;
 const STEP=1/120,prev=V(0,0,0),RP=V(0,0,0);let acc=0,nextF=0,hudT=0,smoothY=0;
 function frame(t){
   requestAnimationFrame(frame);
+  if(!window.UI||document.hidden||R.getContext().isContextLost()){last=t;acc=0;return}
   if(cap){if(t<nextF-2)return;nextF=Math.max(nextF+1000/cap,t)}
   const dt=last?Math.min(.1,(t-last)/1000):STEP;last=t;
   if(window.UI&&UI.frame(t)){acc=0;return}
@@ -183,20 +184,54 @@ function frame(t){
 
 const L=new T.GLTFLoader(),load=s=>new Promise((ok,no)=>L.parse(Uint8Array.from(atob(s),x=>x.charCodeAt(0)).buffer,'',ok,no));
 const lam=(m,col)=>new T.MeshLambertMaterial({map:m&&m.map||null,color:col!==undefined?col:m.color,side:T.DoubleSide,skinning:false});
-(async()=>{
-  const[map,man,chr]=await Promise.all([(MAP.on?MAP.load():load(D.map)),load(D.man),load(D.chr)]);
-  scene.add(map.scene);map.scene.updateMatrixWorld(true);
-  map.scene.traverse(o=>{if(!o.isMesh)return;o.material=lam(o.material);mapMeshes.push(o);if(MAP.on){o.material.vertexColors=!!o.geometry.attributes.color;return}
+const levels={}
+function prepareLevel(map,man,island){
+  const root=new T.Group(),mapMeshes=[],dummies=[];root.add(map.scene);map.scene.updateMatrixWorld(true);
+  map.scene.traverse(o=>{if(!o.isMesh)return;o.material=lam(o.material);mapMeshes.push(o);if(island){o.material.vertexColors=!!o.geometry.attributes.color;return}
     const p=o.geometry.attributes.position,ix=o.geometry.index,len=ix?ix.count:p.count;
     for(let i=0;i<len;i+=3){const v=[0,1,2].map(j=>V(0,0,0).fromBufferAttribute(p,ix?ix.getX(i+j):i+j).applyMatrix4(o.matrixWorld));tris.push({tri:new T.Triangle(...v)})}});
-  if(MAP.on){MAP.ready(mapMeshes);P.set(...MAP.spawn)}
-  man.scene.traverse(o=>{if(o.isMesh)o.material=lam(o.material,0xd9534f)});
+  if(island){MAP.ready(mapMeshes);}
+  man.scene.position.set(0,0,0);man.scene.traverse(o=>{if(o.isMesh)o.material=lam(o.material,0xd9534f)});
   const box=new T.Box3().setFromObject(man.scene),k=1.82/(box.max.y-box.min.y),mid=box.getCenter(V(0,0,0));
   man.scene.position.set(-mid.x,-box.min.y,-mid.z);
-  for(const[x,z]of(MAP.on?MAP.spots.slice(1).map(s=>[s[0],s[2]]):[[-12,14],[-24,20],[-38,26],[-20,38],[-10,28]])){
+  for(const[x,z]of(island?MAP.spots.slice(1).map(s=>[s[0],s[2]]):[[-12,14],[-24,20],[-38,26],[-20,38],[-10,28]])){
     const g=new T.Group(),m=man.scene.clone();g.add(m);g.scale.setScalar(k);
-    ray.set(V(x,MAP.on?MAP.spawn[1]+3:9,z),V(0,-1,0));const h=ray.intersectObjects(mapMeshes)[0];const y=h?h.point.y:1;
-    g.position.set(x,y,z);g.rotation.y=Math.atan2(-4-x,4-z);scene.add(g);g.rotation.order='YXZ';dummies.push(Object.assign(V(x,y,z),{g,hp:100,down:0}))}
+    ray.set(V(x,island?MAP.islandSpawn[1]+3:9,z),V(0,-1,0));const h=ray.intersectObjects(mapMeshes)[0];const y=h?h.point.y:1;
+    g.position.set(x,y,z);g.rotation.y=Math.atan2(-4-x,4-z);root.add(g);g.rotation.order='YXZ';dummies.push(Object.assign(V(x,y,z),{g,hp:100,down:0}))}
+  return {root,mapMeshes,dummies,spawn:island?MAP.islandSpawn:[-4,1.05,4],island}
+}
+let level
+function bindLevel(next){
+  if(level)scene.remove(level.root)
+  level=next
+  MAP.on=next.island
+  MAP.spawn=next.spawn
+  mapMeshes.splice(0,mapMeshes.length,...next.mapMeshes)
+  dummies.splice(0,dummies.length,...next.dummies)
+  scene.add(next.root)
+  P.set(...next.spawn);prev.copy(P);RP.copy(P);anchor.copy(P)
+  smoothY=P.y;safeAt=null;safeT=stuckT=acc=0
+  vel.set(0,0,0);grounded=crouch=sprint=tac=false
+  slide=slideCd=boost=dip=dipV=air=buffer=coyote=0
+  height=1.8;eye=1.65;tacE=1
+}
+async function stage(percent,label){
+  window.loadStage(percent,label)
+  await new Promise(resolve=>setTimeout(resolve,25))
+}
+(async()=>{
+  const[map,man,chr]=await Promise.all([load(D.map),load(D.man),load(D.chr)])
+  levels.arena=prepareLevel(map,man,false)
+  await stage(79,'Preparing Rebirth Island')
+  try{
+    const island=await MAP.load()
+    await stage(84,'Building island collision')
+    levels.rebirth=prepareLevel(island,man,true)
+    MAP.available=true
+  }catch(error){console.warn('Rebirth unavailable',error)}
+  bindLevel(levels.arena)
+  await stage(88,'Preparing weapons and operators')
+  await WeaponAssets.load('sten').catch(error=>console.warn('STEN preload failed',error))
   model=chr.scene;scene.add(model);
   model.traverse(o=>{if(o.isSkinnedMesh){o.frustumCulled=false;o.material=new T.MeshLambertMaterial({color:o.name.includes('1')?0x2b3440:0x8c97a5,skinning:true})}
     if(/^spine_0[123]$/.test(o.name))twist.push(o);if(o.name=='Head'||/^(neck_01|upperarm_[lr])$/.test(o.name))head.push(o)});
@@ -205,7 +240,7 @@ const lam=(m,col)=>new T.MeshLambertMaterial({map:m&&m.map||null,color:col!==und
     if(['jump','land','sin'].includes(k)){a.setLoop(T.LoopOnce);a.clampWhenFinished=true}a.play();a.setEffectiveWeight(a.w);A[k]=a}
   $('help').textContent=matchMedia('(pointer:coarse)').matches?'Left thumb moves, right side looks. Double-tap Sprint for tac sprint.':'Click to look. WASD move, Shift sprint (double-tap: tac), Space jump, C crouch/slide/cancel, X walk, V view, mouse fire/ADS, R reload, I inspect, G skin, T FOV';
   setTimeout(()=>$('help').style.opacity=0,9000);
-  calibrate();{for(const k in A)A[k].setEffectiveWeight(k=='idle'?1:0);A.idle.time=0;mixer.update(0);for(const b of twist){b.still=b.quaternion.clone();b.rest.copy(b.still)}}A.sin.timeScale=1.8;A.jump.timeScale=1.5;A.land.timeScale=1.8;GUN.init();window.__ok={A,get s(){return[slide,crouch]},P,vel,keys,press,tris};requestAnimationFrame(frame)
+  calibrate();{for(const k in A)A[k].setEffectiveWeight(k=='idle'?1:0);A.idle.time=0;mixer.update(0);for(const b of twist){b.still=b.quaternion.clone();b.rest.copy(b.still)}}A.sin.timeScale=1.8;A.jump.timeScale=1.5;A.land.timeScale=1.8;await GUN.init();window.__ok={A,get s(){return[slide,crouch]},P,vel,keys,press,tris};requestAnimationFrame(frame)
 })().catch(e=>{$('help').textContent='Could not load: '+e.message;console.error(e)});
 // ===== Graphics presets =====
 const GFX=(()=>{
@@ -255,7 +290,7 @@ function apply(n){name=n;const q=Q();try{localStorage.setItem('gfx',n)}catch(_){
   R.shadowMap.autoUpdate=false;R.shadowMap.needsUpdate=true;shadowKey='';sea&&WATER.quality(q.rf);
   scene.traverse(o=>{if(o.material){o.material.needsUpdate=true}});mats();
   $('gfxp').querySelectorAll('button').forEach(b=>b.style.background=b.textContent==n?'#ffb02e':'#ffffff22')}
-function init(){const v=GUN.vm;
+function init(){const v=GUN.vm;window.ARAY?.frame();
   R.toneMapping=T.CustomToneMapping;R.toneMappingExposure=1.0;R.shadowMap.type=T.PCFSoftShadowMap;
   scene.traverse(o=>{if(o.isHemisphereLight)hemi=o;else if(o.isDirectionalLight)sun=o});
   hemi.color.set(0xcfe0ff);hemi.groundColor.set(0x6a5340);hemi.intensity=.72;sun.color.set(0xffe9c8);sun.intensity=.95;
@@ -265,11 +300,25 @@ function init(){const v=GUN.vm;
     vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
     fragmentShader:'varying vec3 d;void main(){float h=max(normalize(d).y,0.0);gl_FragColor=vec4(mix(vec3(0.72,0.79,0.84),vec3(0.30,0.48,0.70),pow(h,0.6)),1.0);}'}));
   sky.renderOrder=-1;sky.frustumCulled=false;scene.add(sky);
+  for(const next of Object.values(levels)){
+    bindLevel(next)
+    sea=null
   if(MAP.on)sea=mapMeshes.find(m=>{const b=new T.Box3().setFromObject(m);return b.max.x-b.min.x>900&&b.max.y-b.min.y<1})||null;
   heights();for(const m of mapMeshes){if(m===sea)continue;mapShader(m.material);m.castShadow=m.receiveShadow=true}
   if(sea)WATER.init(sea);
-  if(MAP.on)MAP.chunk(mapMeshes,scene,sea);
+  if(MAP.on)MAP.chunk(mapMeshes,level.root,sea);
   for(const d of dummies)d.g.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true});
+    Object.assign(next,{sea,hmap,U})
+  }
+  MAP.activate=id=>{
+    const next=levels[id]
+    if(sea&&!next.sea)WATER.quality(0)
+    bindLevel(next)
+    sea=next.sea;hmap=next.hmap;U=next.U
+    if(ready)apply(name)
+  }
+  MAP.activate(MAP.preferred&&MAP.available?'rebirth':'arena')
+  window.loadStage(95,'Preparing lobby')
   v.vs.traverse(o=>{if(o.isHemisphereLight){o.intensity=.55;o.groundColor.set(0x4a3626)}else if(o.isDirectionalLight&&o.position.x==-1&&o.position.y==2){o.intensity=.8}});
   const b=document.createElement('div');b.className='b';b.id='gfx';b.textContent='GFX';document.body.appendChild(b);
   const p=document.createElement('div');p.id='gfxp';p.innerHTML=Object.keys(P).map(k=>`<button>${k}</button>`).join('');document.body.appendChild(p);
@@ -286,6 +335,6 @@ function frame(){if(!ready)return;sky.position.copy(cam.position);
   const key=[x,y,z,third].join(),moving=dummies.some(d=>Math.abs(d.g.rotation.x)>.01&&Math.abs(d.g.rotation.x+1.5)>.01);
   if(key!==shadowKey||((third||moving)&&++tick%2==0)){shadowKey=key;R.shadowMap.needsUpdate=true}
   sea&&WATER.render()}
-const wait=setInterval(()=>{if(window.__ok&&GUN.ready){clearInterval(wait);init()}},100);
+const wait=setInterval(()=>{if(window.__ok&&GUN.ready){clearInterval(wait);window.loadStage(91,"Preparing map lighting");setTimeout(init,30)}},100);
 return{frame,mats,apply,get name(){return name}}})();
 window.__gfx=GFX;

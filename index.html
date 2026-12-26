@@ -109,6 +109,7 @@ function setting(k,v){const[c,n]=k.split('.'),C=SET.C,a=UI.apply;
 function make(){f=document.createElement('iframe');f.id='lobbyframe';f.title='Lobby';f.allow='gamepad; autoplay';
   f.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;z-index:1000;background:#000';
   f.onload=()=>{const w=f.contentWindow;ready=true;window.ARMORY&&ARMORY(w);
+    w.addEventListener('lobby:model',e=>{if(e.detail==='operator'&&!f.arayBusy)f.arayShown=ARAY.on?'aray':'royal'})
     w.addEventListener('lobby:start',()=>UI.play());
     w.addEventListener('lobby:setting',e=>setting(e.detail.key,e.detail.value));
     w.document.addEventListener('click',e=>{
@@ -122,6 +123,23 @@ function make(){f=document.createElement('iframe');f.id='lobbyframe';f.title='Lo
     .replace('function holdWeapon(){',`window.LobbyAPI.syncWeapon=()=>{holdWeapon();repose(0)}
     function holdWeapon(){
       const selected=parent.GS?.heldWeapon()
+      // Three r128 checks typed arrays with instanceof. Share bytes across
+      // the iframe boundary but own the lobby GPU buffers in its realm.
+      held?.traverse(o=>{if(o.geometry?.userData.lobby)o.geometry.dispose()})
+      const local=a=>new window[a.constructor.name](a.buffer,a.byteOffset,a.length)
+      selected?.traverse(o=>{
+        if(!o.geometry)return
+        const old=o.geometry,g=new THREE.BufferGeometry()
+        g.userData.lobby=true
+        for(const [k,a] of Object.entries(old.attributes)){
+          const attr=a.isInterleavedBufferAttribute?
+            new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(local(a.data.array),a.data.stride),a.itemSize,a.offset,a.normalized):
+            new THREE.BufferAttribute(local(a.array),a.itemSize,a.normalized)
+          g.setAttribute(k,attr)
+        }
+        if(old.index)g.setIndex(new THREE.BufferAttribute(local(old.index.array),1))
+        g.groups=old.groups;g.drawRange=old.drawRange;o.geometry=g
+      })
       if(selected&&op){if(held)rig.remove(held);held=selected;rig.add(held);return}
     `)
     .replace("if(host)preview(host)", "if(host)parent.GS.showcase(host)").replace("if(!document.hidden)loop()", "if(!document.hidden&&!document.getElementById('gsm')&&parent.UI?.mode!=='game')loop()").replace('Not available yet',()=>'${({Lethal:`Throwing Knife · Equipped`,Tactical:`Stim · Equipped`})[n]||`Not available yet`}');document.body.appendChild(f)}
@@ -311,6 +329,6 @@ function gyro(){removeEventListener('devicemotion',motion);if(!C.gyro)return;con
 // ---------- boot ----------
 const api={root,apply,play,editHud:startEdit,input,get mode(){return mode},set mode(v){},frame,kill,pause,back,refresh:render,place,moveZone:x=>C.lefty?x>innerWidth*.55:x<innerWidth*.45,stickSpot:()=>({...spot.stk,r:55*C.stickScale})};
 const wait=setInterval(()=>{if(!(window.__ok&&GUN.ready&&document.getElementById('gfx')))return;clearInterval(wait);
-  cap=C.fps;GUN.setSkin(C.skin);GFX.apply(GFX.name);load_.remove();window.UI=api;place();set('lobby');if(C.gyro&&!DeviceMotionEvent.requestPermission)gyro()},100);
+  cap=C.fps;load_.remove();window.UI=api;place();set('lobby');if(C.gyro&&!DeviceMotionEvent.requestPermission)gyro()},100);
 return api})();
 </script><script src="js/loader.js"></script></body></html>
