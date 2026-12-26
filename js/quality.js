@@ -87,5 +87,5 @@ window.Quality=(()=>{
    else if(ratio>=1.055)good=0
    total=count=0;resize()
  }
- return {rows,values,reset,change,use,frame,report,history,resize,get active(){return active}}
+ return {read,rows,values,reset,change,use,frame,report,history,resize,get active(){return active}}
 })()

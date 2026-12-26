@@ -291,8 +291,12 @@ function mapShader(m,id){
         gl_FragColor.rgb*=mix(contact,1.,smoothstep(24.,85.,dist));`:''}
       ${earth?`
         float patchValue=.48+.24*sin(wP.x*.83+sin(wP.z))+.24*cos(wP.z*.66-wP.x*.38);
-        float turf=smoothstep(.2,.85,patchValue)*smoothstep(.68,.92,n.y);
-        gl_FragColor.rgb*=mix(vec3(.46,.36,.24),vec3(.19,.235,.085),turf);`:''}
+        // Reuse the supplied soil albedo at metre-scale frequencies.
+        float loam=texture2D(map,wP.xz*.37).g;
+        float grain=texture2D(map,mat2(.83,.55,-.55,.83)*wP.xz*1.8).r;
+        float turf=smoothstep(.3,.72,patchValue+.55*(loam-.77)+.44*(grain-.77))*smoothstep(.68,.92,n.y);
+        vec3 surfaceColor=mix(vec3(.27,.205,.144),vec3(.093,.112,.052),turf);
+        gl_FragColor.rgb*=surfaceColor*clamp(.96+1.1*(loam-.76)+1.45*(grain-.76),.46,1.38);`:''}
       ${relief?`
         // Height gradient from the actual surface texture, with a second fine octave.
         vec2 uv=vUv*3.13;vec2 dx=vec2(.00390625,0.);
