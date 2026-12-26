@@ -9,7 +9,7 @@ function array(i){
 }
 let total=0,after=0
 s.ready.then(()=>{
- for(const {primitives:[p]} of j.meshes){
+ for(const [mesh,{primitives:[p]}] of j.meshes.entries()){
   const ix=array(p.indices),v=array(p.attributes.POSITION)
   const cells=new Map()
   for(let i=0;i<ix.length;i+=3){
@@ -24,7 +24,7 @@ s.ready.then(()=>{
    const [lod]=s.simplify(new Uint32Array(list),v,3,Math.floor(list.length/12)*3,.0015,['LockBorder'])
    if(lod.length>.87*list.length||!lod.length){after+=list.length;continue}
    after+=lod.length
-   out.push(Buffer.from(new Int32Array([p.material,key,list.length,lod.length]).buffer),Buffer.from(lod))
+   out.push(Buffer.from(new Int32Array([mesh,key,list.length,lod.length]).buffer),Buffer.from(lod.buffer,lod.byteOffset,lod.byteLength))
   }
  }
  console.log(total/3,after/3)

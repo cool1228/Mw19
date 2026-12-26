@@ -7,6 +7,7 @@ b=p.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox','--
 t=b.new_page(viewport=dict(width=844,height=390),has_touch=True,is_mobile=True)
 errors=[]
 t.on("pageerror",lambda e:errors.append(e))
+t.on('console',lambda m:print('LOD',m.text[:120]) if 'Using full map' in m.text else None)
 t.on('pageerror',lambda e:print('ERROR',e.stack[:400]))
 t.on('console',lambda m:print(m.text[:200]) if m.type=='error' or len(m.text)<25 else None)
 import sys,time,json
@@ -16,7 +17,8 @@ t.set_default_timeout(480000)
 t.goto(f'http://127.0.0.1:{server.server_port}')
 ev=t.evaluate
 t.wait_for_function("window.UI&&MAP.on&&!document.querySelector('#loadbox')")
-print('boot',ev('performance.now()'))
+print('boot',ev('performance.now()'),'reduced',ev('MAP.lodCount??null'))
+assert ev("!window.Quality||MAP.lodCount>0")
 ev("UI.play()")
 ev("""()=>{const render=R.render;window.samples=[];let last=0
 R.render=function(...args){

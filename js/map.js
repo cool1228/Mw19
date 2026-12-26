@@ -15,7 +15,7 @@ async function reduced(){
     const data=new Int32Array(buf)
     for(let i=0;i<data.length;){
       const [m,key,count,n]=data.subarray(i,i+4)
-      if(!n||n<0||n%3||i+4+n>data.length)throw Error('Invalid LOD range')
+      if(!n||n<0||n%3||n>=count||i+4+n>data.length)throw Error('Invalid LOD range')
       reductions.set(m+':'+key,{count,ix:new Uint32Array(buf,(i+4)*4,n)})
       i+=4+n
     }
@@ -29,7 +29,8 @@ M.load=async()=>{
   M.spots=[[-1.85, 16.81, 0.62], [7.15, 16.81, 0.62], [-9.35, 16.81, 5.62], [15.15, 16.81, -26.38], [2.65, 16.81, 8.62], [16.15, 16.81, 0.62]];const s=M.spots[0];M.islandSpawn=[s[0],s[1]+.1,s[2]];
   g.scene.traverse(o=>{if(!o.isMesh)return;const j=g.parser.json
     const id=g.parser.associations.get(o).index
-    o.userData.surface=j.meshes[j.nodes[id].mesh].primitives[0].material
+    o.userData.source=j.nodes[id].mesh
+    o.userData.surface=j.meshes[o.userData.source].primitives[0].material
     o.userData.image=j.materials[o.userData.surface].pbrMetallicRoughness?.baseColorTexture?.index
     o.geometry.computeVertexNormals();o.geometry.computeBoundingSphere();o.geometry.computeBoundingBox()});
   await pending;return g};
@@ -86,6 +87,13 @@ M.chunk=(list,root,sea)=>{
       if(!cell)cells.set(key,cell=[])
       cell.push(ix[i],ix[i+1],ix[i+2])
     }
+    // Combining sparse cells saves submission work. Retain separate cells
+    // where they improve visibility or have an authored distant index list.
+    const sparse=[]
+    for(const [key,ids] of cells)if(ids.length<750){
+      sparse.push(...ids);cells.delete(key)
+    }
+    if(sparse.length)cells.set('batch',sparse)
     for(const [key,ids] of cells){
       const box=new THREE.Box3()
       for(const i of ids)box.expandByPoint(v.fromArray(pos,3*i))
@@ -96,11 +104,11 @@ M.chunk=(list,root,sea)=>{
         g.boundingBox=box;g.boundingSphere=box.getBoundingSphere(new THREE.Sphere())
         return g
       }
-      const full=make(ids),alt=reductions.get(o.userData.surface+':'+key)
+      const full=make(ids),alt=reductions.get(o.userData.source+':'+key)
       const mesh=new THREE.Mesh(full,o.material)
       mesh.matrixAutoUpdate=false;mesh.castShadow=mesh.receiveShadow=true
       root.add(mesh);drawables.push(mesh)
-      if(alt?.count===ids.length)chunks.push({mesh,box,full,far:make(alt.ix)})
+      if(alt?.count===ids.length&&alt.ix.every(i=>i<src.attributes.position.count))chunks.push({mesh,box,full,far:make(alt.ix)})
     }
     o.visible=false
   }
@@ -110,6 +118,7 @@ M.chunk=(list,root,sea)=>{
     const mesh=new THREE.Mesh(g,batch.material)
     mesh.receiveShadow=mesh.castShadow=true;mesh.matrixAutoUpdate=false;root.add(mesh)
   }
+  M.lodCount=chunks.length
   reductions.clear()
 }
 const frustum=new THREE.Frustum(),vp=new THREE.Matrix4()

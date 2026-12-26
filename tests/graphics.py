@@ -17,7 +17,7 @@ t.goto(f'http://127.0.0.1:{server.server_port}')
 ev=t.evaluate
 t.wait_for_function('window.UI && window.lobbyPrepared')
 print('ready',ev('[MAP.on, Ground.cells.length,Ground.cells.reduce((s,c)=>s+c.n,0),Quality.values()]'))
-assert ev('MAP.on && Ground.cells.length>0')
+assert ev('MAP.on && MAP.lodCount>0 && Ground.cells.length>0')
 t.on('console',lambda m:errors.append(m.text) if 'INVALID_OPERATION' in m.text else None)
 ev("""()=>{
  const sample=Quality.frame

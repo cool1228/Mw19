@@ -18,6 +18,22 @@ for p in paths:
         assert magic==b'glTF' and version==2 and size==len(b),p
         data=json.loads(b[20:20+length])
         print(p,len(data['meshes']),len(data.get('images',[])),len(data.get('animations',[])))
+# Verify the offline LOD file covers valid vertex ranges in this exact island.
+raw=gzip.decompress(Path('js/rebirth.glb.gz').read_bytes())
+island=json.loads(raw[20:20+int.from_bytes(raw[12:16],'little')])
+limit={idx:island['accessors'][p['attributes']['POSITION']]['count']
+       for idx,mesh in enumerate(island['meshes']) for p in mesh['primitives']}
+lod=gzip.decompress(Path('js/rebirth-lod.gz').read_bytes())
+i=0
+cells=set()
+while i<len(lod):
+    mat,key,full,n=struct.unpack_from('<4i',lod,i)
+    assert (mat,key) not in cells and full>n>0 and n%3==0 and i+16+n*4<=len(lod)
+    assert max(struct.unpack_from(f'<{n}I',lod,i+16))<limit[mat]
+    cells.add((mat,key))
+    i+=16+n*4
+assert cells and i==len(lod)
+print('Verified distant geometry for',len(cells),'cells')
 with zipfile.ZipFile('dist.zip','w',zipfile.ZIP_DEFLATED,compresslevel=3) as out:
     for p in paths:
         out.write(p)
