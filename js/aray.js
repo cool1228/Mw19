@@ -5,7 +5,34 @@ let on=false,src,arms,body,hidden=[];try{on=localStorage.getItem('op')=='aray'}c
 const find=(r,re)=>{let f;r.traverse(o=>{if(!f&&re.test(o.name))f=o});return f};
 const pos=o=>o.getWorldPosition(new THREE.Vector3()),quat=o=>o.getWorldQuaternion(new THREE.Quaternion());
 const basis=(d,s)=>{const x=d.clone().normalize(),y=s.clone().addScaledVector(x,-s.dot(x)).normalize();return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,y,x.clone().cross(y)))};
-const load=k=>new Promise((ok,no)=>new THREE.GLTFLoader().parse(Uint8Array.from(atob(ARAY_DATA[k]),c=>c.charCodeAt(0)).buffer,'',g=>{g.scene.traverse(o=>{if(o.isMesh)o.frustumCulled=false});g.scene.updateMatrixWorld(true);ok(g.scene)},no));
+const embedded=k=>new Promise((ok,no)=>new THREE.GLTFLoader().parse(Uint8Array.from(atob(ARAY_DATA[k]),c=>c.charCodeAt(0)).buffer,'',g=>{g.scene.traverse(o=>{if(o.isMesh)o.frustumCulled=false});g.scene.updateMatrixWorld(true);ok(g.scene)},no));
+// The light FPS rig numbers digits from little finger to thumb. The first
+// joint of each non-thumb chain is a metacarpal and follows the hand.
+async function load(key){
+  if(key!=='arms')return embedded(key)
+  const {scene}=await new THREE.GLTFLoader().loadAsync('models/aray-arms.glb')
+  scene.updateMatrixWorld(true)
+  let rig;scene.traverse(o=>{if(o.isSkinnedMesh)rig=o})
+  const digits=['','Little','Ring','Middle','Index','Thumb']
+  // Inverse bind matrices and mesh vertices share local coordinates. Skip the Sketchfab display scale and axis rotation.
+  const positions=new Map()
+  rig.skeleton.bones.forEach((bone,i)=>{
+    const match=/^(Shoulder_2|Forearm|Hand|Finger_(\d)(\d))([LR])_\d+$/.exec(bone.name)
+    if(!match)return
+    const [,part,digit,joint,side]=match
+    let target={Shoulder_2:'UpperArm',Forearm:'LowerArm',Hand:'Hand'}[part]
+    if(digit){
+      const segment=Number(joint)-(digit==='5'?0:1)
+      if(!segment)return
+      target=digits[digit]+segment
+    }
+    bone.name='J_Bip_'+side+'_'+target
+    positions.set(bone,new THREE.Vector3().setFromMatrixPosition(rig.skeleton.boneInverses[i].clone().invert()))
+  })
+  if(positions.size!==36)throw Error('Unexpected Aray FPS skeleton')
+  scene.userData.bindPositions=positions
+  return scene
+}
 const T=(r,n)=>find(r,new RegExp('^J_(Bip|Adj)_'+n+'$'));
 // Aray is re-skinned onto Royal's own skeletons, so she plays exactly his poses and animations.
 const FINGERS=[['Index','Index','index'],['Middle','Middle','middle'],['Ring','Ring','ring'],['Little','Pinky','pinky'],['Thumb','Thumb','thumb']];
@@ -30,13 +57,13 @@ function rebind(ref,vrm,fps){
   if(!fps){const sh={v:['L_UpperArm','R_UpperArm'],t:[/^upperarm_l$/,/^upperarm_r$/]},hp={v:['L_UpperLeg','R_UpperLeg'],t:[/^thigh_l$/,/^thigh_r$/]};
     for(const[v,vc,t,tc,s]of[['C_Hips','C_Spine','pelvis','spine_01',hp],['C_Spine','C_Chest','spine_01','spine_02',sh],['C_Chest','C_UpperChest','spine_02','spine_03',sh],['C_UpperChest','C_Neck','spine_03','neck_01',sh],['C_Neck','C_Head','neck_01','Head',sh]])add(v,vc,new RegExp('^'+t+'$'),new RegExp('^'+tc+'$'),s);
     for(const[S,l]of[['L','l'],['R','r']]){const r=n=>new RegExp('^'+n+'_'+l+'$');add(S+'_UpperLeg',S+'_LowerLeg',r('thigh'),r('calf'),hp);add(S+'_LowerLeg',S+'_Foot',r('calf'),r('foot'),hp);add(S+'_Foot',S+'_ToeBase',r('foot'),r('ball'),hp)}}
-  const node=n=>{let f;vrm.traverse(o=>{if(!f&&new RegExp('^J_(Bip|Adj)_'+n+'$').test(o.name))f=o});return f},vp=n=>node(n).getWorldPosition(new V3());
+  const node=n=>{let f;vrm.traverse(o=>{if(!f&&new RegExp('^J_(Bip|Adj)_'+n+'$').test(o.name))f=o});return f},vp=n=>vrm.userData.bindPositions?.get(node(n))?.clone()||node(n).getWorldPosition(new V3());
   const basis=(d,s)=>{const x=d.clone().normalize(),y=s.clone().addScaledVector(x,-s.dot(x)).normalize();return new M4().makeBasis(x,y,x.clone().cross(y))};
   const len=(f,a,b,c)=>f(a).distanceTo(f(b))+f(b).distanceTo(f(c));
   const k=fps?len(tp,idx(/^UpperArm\.?R_\d/),idx(/^LowerArm\.?R_\d/),idx(/^Hand\.?R_\d/))/len(vp,'R_UpperArm','R_LowerArm','R_Hand'):tp(idx(/^pelvis$/)).distanceTo(tp(idx(/^Head$/)))/vp('C_Hips').distanceTo(vp('C_Head'));
   const map=new Map();
   for(const r of rows){const t=idx(r.t),tc=idx(r.tc),a=idx(r.side.t[0]),b=idx(r.side.t[1]),v=node(r.v);if(t<0||tc<0||a<0||b<0||!v)continue;
-    const vd=r.vc?vp(r.vc).sub(vp(r.v)):vp(r.v).sub(v.parent.getWorldPosition(new V3())),td=tp(tc).sub(tp(t));
+    const vd=r.vc?vp(r.vc).sub(vp(r.v)):vp(r.v).sub(vrm.userData.bindPositions?.get(v.parent)||v.parent.getWorldPosition(new V3())),td=tp(tc).sub(tp(t));
     const stretch=r.vc?td.length()/vd.length():k,from=basis(vd,vp(r.side.v[0]).sub(vp(r.side.v[1]))),to=basis(td,tp(a).sub(tp(b)));
     const R=new M4().multiplyMatrices(to,from.clone().transpose()),D=new M4().makeTranslation(...tp(t).toArray()).multiply(to).multiply(new M4().makeScale(stretch,k,k)).multiply(from.transpose()).multiply(new M4().makeTranslation(...vp(r.v).negate().toArray()));
     map.set(v,{D,t,R})}
@@ -47,12 +74,16 @@ function rebind(ref,vrm,fps){
   const out=[];
   vrm.traverse(o=>{if(!o.isSkinnedMesh||/^(Cloth|Helm|Halo)$/i.test([].concat(o.material)[0].name)||(fps&&/HAIR/i.test([].concat(o.material)[0].name)))return;const g=used(o.geometry),P=g.attributes.position,J=g.attributes.skinIndex,W=g.attributes.skinWeight,m=o.skeleton.bones.map(find);
     const ji=new Uint16Array(P.count*4),p=new V3(),q=new V3(),sum=new V3();
-    for(let i=0;i<P.count;i++){p.fromBufferAttribute(P,i).applyMatrix4(o.matrixWorld);sum.set(0,0,0);let tot=0;
+    for(let i=0;i<P.count;i++){p.fromBufferAttribute(P,i);if(!vrm.userData.bindPositions)p.applyMatrix4(o.matrixWorld);sum.set(0,0,0);let tot=0;
       for(let c=0;c<4;c++){const w=W.array[i*4+c];if(!w)continue;const e=m[J.array[i*4+c]];sum.addScaledVector(q.copy(p).applyMatrix4(e.D),w);tot+=w;ji[i*4+c]=e.t}
       P.setXYZ(i,sum.x/tot,sum.y/tot,sum.z/tot)}
-    g.setAttribute('skinIndex',new THREE.BufferAttribute(ji,4));g.computeVertexNormals();
+    g.setAttribute('skinIndex',new THREE.BufferAttribute(ji,4));g.deleteAttribute('tangent');g.computeVertexNormals();
     // solid, not see-through: no blending, only cut out fully clear texels (hair, lashes)
-    const om=[].concat(o.material)[0],cut=!fps&&(om.transparent||om.alphaTest>0),mt=new THREE.MeshStandardMaterial({map:om.map,color:0xb8b8b8,roughness:.85,metalness:0,side:THREE.DoubleSide,skinning:true,alphaTest:cut?.5:0});mt.name='aray';if(fps)mt.clippingPlanes=[].concat(ref.material)[0].clippingPlanes;
+    const om=[].concat(o.material)[0],cut=!fps&&(om.transparent||om.alphaTest>0),mt=new THREE.MeshStandardMaterial({map:om.map,color:0xb8b8b8,roughness:.85,metalness:0,side:THREE.DoubleSide,skinning:true,alphaTest:cut?.5:0});mt.name='aray';if(fps){
+      mt.color.copy(om.color);mt.normalMap=om.normalMap;mt.normalScale.copy(om.normalScale)
+      mt.roughness=om.roughness;mt.roughnessMap=om.roughnessMap
+    }
+    if(fps)mt.clippingPlanes=[].concat(ref.material)[0].clippingPlanes;
     const n=new THREE.SkinnedMesh(g,mt);n.name=om.name;n.frustumCulled=false;n.bind(skel,new M4());out.push(n)});
   return out}
 let armSet=null,bodySet=null;
