@@ -70,7 +70,7 @@ html body #pz{width:42px;height:42px;background:#131417c0;border:1px solid #ffff
 <script type="text/x-run" data-src="js/stim.js" data-size="6000"></script>
 <script type="text/x-run" data-src="js/knife.js" data-size="4000"></script>
 <script type="text/x-run" data-src="js/armory.js" data-size="3000"></script>
-<script type="text/x-run" data-src="js/gunsmith.js" data-size="8000"></script>
+<script type="text/x-run" data-src="js/gunsmith.js" data-size="8000"></script><script type="text/x-run" data-src="js/hud.js" data-size="3000"></script>
 <script type="text/x-run" data-src="js/map.js" data-size="6000"></script><script type="text/x-run" data-src="js/water.js" data-size="4000"></script><script type="text/x-run" data-src="js/part3.js" data-size="2215522"></script>
 <script type="text/x-run" data-src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/GLTFExporter.js" data-size="70000"></script>
 <script type="text/x-run">
@@ -90,7 +90,7 @@ const SWAP=(()=>{
 let f,ready=false,ig=false,shown=false;
 window.closeSettings=()=>UI.back();
 const KEYS={Forward:'forward',Back:'back',Left:'left',Right:'right',Jump:'jump',Crouch:'slide',Sprint:'sprint',Reload:'reload'};
-const IDS=['factory','gilded','dune','arctic','crimson'],SK=Object.fromEntries(IDS.map((n,i)=>[n,i]));
+const IDS=['factory','gilded','dune','arctic','crimson','diamond'],SK=Object.fromEntries(IDS.map((n,i)=>[n,i]));
 // keep the lobby and the game on the same gun finish
 function showSkin(w){w.eval(`if((load2.list[load2.slot].skin||'factory')!=='${IDS[SET.C.skin]||'factory'}'){load2.list[load2.slot].skin='${IDS[SET.C.skin]||'factory'}';store.set('lobby.loadout',load2);window.LobbyAPI.realign?.();render()}`)}
 function setting(k,v){const[c,n]=k.split('.'),C=SET.C,a=UI.apply;
