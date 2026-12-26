@@ -29,6 +29,15 @@ addEventListener('keydown',e=>{const c=SET.code(e);if(c=='Space')e.preventDefaul
   const k={Space:'jump',KeyC:'slide',ShiftLeft:'sprint',ShiftRight:'sprint',KeyV:'view'}[c];if(k)press(k)});
 addEventListener('keyup',e=>{const c=SET.code(e);if(c)keys[c]=0});addEventListener('blur',()=>{for(const k in keys)keys[k]=0});
 const look=(dx,dy,s)=>{s*=GUN.zoom;if(SET.C.invert)dy=-dy;dx*=SET.C.sensH;dy*=SET.C.sensV;yaw-=dx*s;pitch=Math.max(-1.45,Math.min(1.45,pitch-dy*s))};
+R.domElement.addEventListener('webglcontextlost',event=>{
+  event.preventDefault()
+  if(window.UI?.mode==='game')UI.pause()
+  console.warn('WebGL context lost. Match paused pending restoration.')
+})
+R.domElement.addEventListener('webglcontextrestored',()=>{
+  GFX.apply(GFX.name)
+  window.UI?.refresh()
+})
 const ptr=new Map(),el=R.domElement;
 function touchUI(){document.body.classList.add('touch')}if(matchMedia('(pointer:coarse)').matches)touchUI();
 addEventListener('pointerdown',e=>{
@@ -102,7 +111,10 @@ function step(dt){
   guard(dt,il);air=grounded?0:air+dt;landT-=dt;
   const e=slide>0?.72:crouch?1.08:1.65;const h=Math.min(dt,.02);eyeV+=((e-eye)*625-eyeV*50)*h;eye+=eyeV*h;
   dipV+=(-dip*500-dipV*42)*h;dip+=dipV*h;
-  if(P.y<-10){P.set(...MAP.spawn);vel.set(0,0,0)}}
+  if(P.y<-10){
+    P.set(...MAP.spawn);vel.set(0,0,0);GUN.calm()
+    GS.restore().then(()=>GUN.refill())
+  }}
 
 // animation
 let model,mixer,head=[],A={},legYaw=0;const tq=new T.Quaternion();

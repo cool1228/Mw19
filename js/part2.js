@@ -78,7 +78,7 @@ const IK=(()=>{const arms={};
       up.quaternion.slerp(au,1-w);low.quaternion.slerp(al,1-w);up.updateMatrixWorld(true);
       if(w>.5){setWorld(hand,basis(f,p).multiply(A.fix));for(const[b,q]of A.fingers)b.quaternion.copy(q)}
       up.updateMatrixWorld(true)}}})();
-SKINS.push(SKINS_EXTRA);
+SKINS.push(SKINS_EXTRA,{name:'Royal',body:{camo:['#39245e','#906439','#231939'],metalness:.6,roughness:.42}});
 const GUN=(()=>{
 let wflash;
 let armL;
@@ -136,11 +136,11 @@ function reflections(){const e=new T.Scene();e.background=new T.Color(0x56606c);
   for(const[col,x,y,z,w,h]of[[0xffffff,0,6,0,9,9],[0xbfd4e8,-6,1,-2,4,6],[0xffd9a8,6,0,3,3,5],[0x3a332c,0,-6,0,14,14]]){
     const p=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({color:col,side:T.DoubleSide}));p.position.set(x,y,z);p.lookAt(0,0,0);e.add(p)}
   const g=new T.PMREMGenerator(R);vs.environment=g.fromScene(e,.04).texture;g.dispose()}
-function setSkin(i){skin=i%SKINS.length;for(const g of[rig,world])g&&g.traverse(m=>{if(m.userData.slot){m.material=material(skin,m.userData.slot);m.material.clippingPlanes=[gunClip]}});window.__gfx&&window.__gfx.mats();window.GS&&GS.refresh();hud()}
+function setSkin(i){skin=i%SKINS.length;for(const g of[rig,world])g&&g.traverse(m=>{if(m.userData.slot){m.material=material(skin,m.userData.slot);m.material.clippingPlanes=[gunClip]}});window.__gfx&&window.__gfx.mats();hud();return window.GS&&GS.refresh()}
 window.GSAMMO=next=>{const prev=[ammo,reserve];[ammo,reserve]=next||[cfg.mag,cfg.reserve];reload=0;hud();return prev};
-function keepSkin(i){setSkin(i);SET.C.skin=skin;SET.save()}
+function keepSkin(i){GS.changeFinish(i%SKINS.length)}
 const hud=()=>{if(ready)$g('ammo').textContent=(reload>0?'Reloading':ammo+' / '+reserve)+'  |  '+cfg.name+', '+SKINS[skin].name};
-function startReload(){if(!ready||STIM.active||reload>0||ammo>=cfg.mag)return;if(!reserve)reserve=cfg.reserve;reload=cfg.reload;SFX.reload();if(acts.reload){const x=acts.reload;x.reset().play();x.timeScale=x.getClip().duration/cfg.reload}hud()}
+function startReload(){if(!ready||GS.switching||STIM.active||reload>0||ammo>=cfg.mag)return;if(!reserve)reserve=cfg.reserve;reload=cfg.reload;SFX.reload();if(GS.gun!=='sten'&&acts.reload){const x=acts.reload;x.reset().play();x.timeScale=x.getClip().duration/cfg.reload}hud()}
 async function init(id='mp5'){cfg=WEAPONS[id];loadFov();ammo=cfg.mag;reserve=cfg.reserve;reload=0;
   if(!vs){gunClip=new T.Plane(new T.Vector3(0,0,-1),-.01);vs=new T.Scene();vc=new T.PerspectiveCamera(cfg.vmFov,1,.01,5);vs.add(new T.HemisphereLight(0xdfe8ff,0x40382e,.7));const d=new T.DirectionalLight(0xfff1dc,.8);d.position.set(-1,2,1);vs.add(d);reflections()}
   const{gun,still}=await loadGun();
@@ -171,7 +171,7 @@ function fxStep(dt){if(!fx)return;for(const f of fx){if(!f.on)continue;
   f.tr.visible=n>.05&&f.t*260<f.len+2.5;if(f.tr.visible){f.tr.position.copy(f.a).addScaledVector(f.d,(head+tail)/2);f.tr.lookAt(f.a.x+f.d.x*999,f.a.y+f.d.y*999,f.a.z+f.d.z*999);f.tr.scale.set(.007,.007,n);f.tr.material.opacity=.6}
   const age=f.t-f.len/260;f.im.visible=f.solid&&age>=0&&age<.11;if(f.im.visible){const u=age/.11;f.im.scale.setScalar(.05+.13*u);f.dot.material.opacity=f.sp.material.opacity=1-u}
   if(!f.tr.visible&&age>.11){f.on=false}f.t+=dt}}
-function shoot(){ammo--;SFX.shot();if(acts.fire){acts.fire.reset().play();acts.fire.w=1;shot=.12}flashT=.045;flash.quaternion.copy(muzQ).multiply(new T.Quaternion().setFromAxisAngle(V(0,0,1),Math.random()*6));flash.scale.setScalar((.85+Math.random()*.3)*(1-.55*a));bloom=Math.min(10,bloom+3.5);
+function shoot(){ammo--;SFX.shot();if(GS.gun!=='sten'&&acts.fire){acts.fire.reset().play();acts.fire.w=1;shot=.12}flashT=.045;flash.quaternion.copy(muzQ).multiply(new T.Quaternion().setFromAxisAngle(V(0,0,1),Math.random()*6));flash.scale.setScalar((.85+Math.random()*.3)*(1-.55*a));bloom=Math.min(10,bloom+3.5);
   const s=cfg.spread+(cfg.adsSpread-cfg.spread)*a,dir=V((Math.random()-.5)*s,(Math.random()-.5)*s,-1).normalize().applyEuler(cam.rotation);
   ray.set(cam.position,dir);ray.far=cfg.range;let best=(ray.intersectObjects(mapMeshes)[0]||{distance:cfg.range}).distance,hit,pt;
   for(const d of dummies){if(d.hp<=0||ray.ray.distanceSqToPoint(c.set(d.x,d.y+1,d.z))>1.3)continue;
@@ -187,7 +187,7 @@ function update(dt){if(!ready)return;
   if(grounded!==wasG){if(grounded)S.jy[1]-=.55;else if(vel.y>2)S.jy[1]+=.4;wasG=grounded}
   for(let n=Math.ceil(dt/.012),h=dt/n;n>0;n--){spr(S.sp,sprint&&!tac&&grounded?1:0,1300,54,h);spr(S.tc,tac?1:0,1300,50,h);spr(S.sl,slide>0?1:0,620,30,h);spr(S.jy,0,500,30,h);spr(S.ix,side,380,24,h);spr(S.iz,fwd,380,24,h)}
   sp=S.sp[0];tc=S.tc[0];sl=S.sl[0];
-  cool-=dt;const can=trig&&!STIM.active&&reload<=0&&sp<.134&&tc<.134;
+  cool-=dt;const can=trig&&!GS.switching&&!STIM.active&&reload<=0&&sp<.134&&tc<.134;
   if(can&&!ammo)startReload();
   while(can&&ammo>0&&cool<=0){shoot();cool+=60/cfg.rpm}
   if(cool<0)cool=0;
@@ -218,7 +218,7 @@ function inspectPose(dt){if(STIM.active||trig||aimHeld||aimTog||sprint||tac||rel
   if(active){let k=1;while(k<INS.length-1&&inT>INS[k][0])k++;const A0=INS[k-1],B0=INS[k],u=Math.max(0,Math.min(1,(inT-A0[0])/(B0[0]-A0[0]))),e=u*u*(3-2*u);inPose=B0.map((v,n)=>A0[n]+(v-A0[n])*e)}
   const q=inPose,d=Math.PI/180*inW;root.position.x+=q[1]*inW;root.position.y+=q[2]*inW;root.position.z+=q[3]*inW;root.rotation.x+=q[4]*d;root.rotation.y+=q[5]*d;root.rotation.z+=q[6]*d}
 function animateVM(dt){const sprinting=(sprint||tac)&&grounded,moving=Math.hypot(vel.x,vel.z)>.5&&grounded&&slide<=0;shot-=dt;
-  const top=reload>0&&acts.reload?'reload':shot>0?(acts.fire&&acts.fire.isRunning()?'fire':'draw'):sprinting&&acts.sprint?'sprint':moving&&acts.walk?'walk':'idle';
+  const top=GS.gun==="sten"?"idle":reload>0&&acts.reload?'reload':shot>0?(acts.fire&&acts.fire.isRunning()?'fire':'draw'):sprinting&&acts.sprint?'sprint':moving&&acts.walk?'walk':'idle';
   let sum=0;for(const k in acts){const x=acts[k];x.w+=((k==top?1:0)-x.w)*(1-Math.exp(-30*dt));sum+=x.w}
   for(const k in acts)acts[k].setEffectiveWeight(acts[k].w/(sum||1));mixer2.update(dt)}
 function draw(dt){if(!ready)return;world.visible=third;window.ARAY&&ARAY.frame(third);{bloom*=Math.exp(-11*dt);const g=4+(grounded?Math.min(9,Math.hypot(vel.x,vel.z))*1.1:12)+(crouch?-1.5:0)+bloom;gap+=(g-gap)*(1-Math.exp(-22*dt));const x=$g('dot');x.style.setProperty('--g',gap.toFixed(1)+'px');x.style.opacity=Math.max(0,1-a*5);x.style.visibility=a>.2?'hidden':'visible'}if(third)return;
@@ -231,7 +231,7 @@ function draw(dt){if(!ready)return;world.visible=third;window.ARAY&&ARAY.frame(t
   const speed=Math.hypot(vel.x,vel.z),moving=grounded&&slide<=0&&speed>.5,busy=reload>0||inT>=0||trig;
   const state=a>.01?'hip':slide>0?'slide':!grounded?'air':!busy&&tac?'tac':!busy&&sprint&&speed>4?'sprint':crouch?'crouch':'hip';
   // exactly one target pose is active; easing the pose itself means transitions never add up or snap
-  const goal=POSES[state],ease=1-Math.exp(-(state=='hip'?18:14)*dt);
+  const goal=WeaponMotion[GS.gun]?.[state]||POSES[state],ease=1-Math.exp(-(state=='hip'?18:14)*dt);
   const fit=Math.min(1,Math.tan(vc.fov*Math.PI/360)/.5625); // narrow weapon FOVs crop more, so movement offsets shrink with them
   for(let i=0;i<6;i++)pose6[i]+=(goal[i]-pose6[i])*ease;
   bobW+=((moving?Math.min(1,speed/6.6):0)*SET.C.bob-bobW)*(1-Math.exp(-12*dt));
@@ -248,14 +248,15 @@ function draw(dt){if(!ready)return;world.visible=third;window.ARAY&&ARAY.frame(t
   spr(walkSpr,bobW,110,13,h2);const push=(walkSpr[0]-bobW)*hip;
   root.position.x+=(Math.sin(p)*.009*wk-lean*.008)*hip*fit;root.position.y+=((.35-foot)*.01*wk-push*.014)*hip*fit;root.position.z+=(Math.sin(p*2+1)*.004*wk+push*.02)*hip;
   root.rotation.x+=(Math.sin(p*2+.9)*.016*wk+push*.06)*hip;root.rotation.y+=Math.sin(p+.7)*.022*wk*hip;root.rotation.z+=(Math.sin(p)*.045*wk-lean*.045)*hip;
-  inspectPose(dt);
+  WeaponMotion[GS.gun]?.pose(root,GS.sideMag,reload>0?1-reload/cfg.reload:0,ammo===0,kz,hip);
+  WeaponMotion.transition(root,dt);inspectPose(dt);
   gunClip.constant=-(.01+ae()*ae()*(cfg.adsDist-.075));
-  R.autoClear=false;R.clearDepth();R.localClippingEnabled=true;const su=STIM.pose(vs,root,ARMS);const undo=placeShoulders(vs);R.render(vs,vc);for(const[o,p,q]of undo){o.position.copy(p);o.quaternion.copy(q)}if(su)for(const[o,p,q]of su){o.position.copy(p);o.quaternion.copy(q)}R.localClippingEnabled=false;R.autoClear=true}
+  R.autoClear=false;R.clearDepth();R.localClippingEnabled=true;const su=STIM.pose(vs,root,ARMS)||WeaponMotion.grip(vs,ARMS,GS.sideMag,reload>0?1-reload/cfg.reload:0);const undo=placeShoulders(vs);R.render(vs,vc);for(const[o,p,q]of undo){o.position.copy(p);o.quaternion.copy(q)}if(su)for(const[o,p,q]of su){o.position.copy(p);o.quaternion.copy(q)}R.localClippingEnabled=false;R.autoClear=true}
 
 addEventListener('mousedown',e=>{if(e.target!==R.domElement||matchMedia('(pointer:coarse)').matches)return;
   const b=SET.C.swapMouse&&e.button!=1?2-e.button:e.button;if(window.UI&&UI.mode!='game')return;if(b==2)SET.aim(true);else if(b==0&&(document.pointerLockElement||noLock||!R.domElement.requestPointerLock))trig=true});
 addEventListener('mouseup',e=>{const b=SET.C.swapMouse&&e.button!=1?2-e.button:e.button;if(b==2&&SET.C.adsMode!='Toggle')aimHeld=false;if(b==0&&!matchMedia('(pointer:coarse)').matches)trig=false});
-addEventListener('keydown',e=>{if(e.repeat)return;const c=SET.code(e);if(c=='KeyR')startReload();if(c=='KeyI')inspect();if(c=='KeyG'&&ready)keepSkin(skin+1);if(c=='KeyT')cycleFov()});
+addEventListener('keydown',e=>{if(e.repeat)return;const c=SET.code(e);if(c=='KeyR')startReload();if(c=='KeyI')inspect();if(c=='KeyG'&&ready&&window.UI?.mode==='game')keepSkin(skin+1);if(c=='KeyT')cycleFov()});
 addEventListener('blur',()=>{trig=aimHeld=false});
 const on=(id,ev,f)=>$g(id).addEventListener(ev,f);
 on('fire','pointerdown',()=>trig=true);for(const ev of['pointerup','pointercancel','lostpointercapture'])on('fire',ev,()=>trig=false);

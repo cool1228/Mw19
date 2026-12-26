@@ -5,17 +5,17 @@ let top=0,failed=false,done=false;
 const show=(p,t)=>{if(done||failed)return;top=Math.max(top,p);bar.style.width=top+'%';txt.textContent=t+' · '+Math.floor(top)+'%'};
 const fail=m=>{if(done||failed)return;failed=true;txt.textContent='Loading failed: '+m+'. Reload to try again.';bar.style.background='#e5484d'};
 addEventListener('error',e=>{if(e.message)fail(e.message)});
-let note='';
+let note='',rebirth=false;
 try{if(localStorage.getItem('loadingMap')=='1'&&localStorage.getItem('map')=='rebirth'){localStorage.setItem('map','arena');note=' (Rebirth did not finish last time, opening Arena)'}
-  localStorage.setItem('loadingMap',localStorage.getItem('map')=='rebirth'?'1':'0')}catch(_){}
-// the Rebirth file is downloaded once, whichever map is picked, and kept on the device for later swaps
+  rebirth=localStorage.getItem('map')==='rebirth';localStorage.setItem('loadingMap',rebirth?'1':'0')}catch(_){}
+// Fetch Rebirth only on demand. Map changes reload the page.
 const getMap=async prog=>{const url='js/rebirth.glb.gz',size=17111451;let store;
   try{store=await caches.open('maps-v1');const hit=await store.match(url);if(hit){const b=await hit.blob();if(b.size==size)return b}}catch(_){}
   const r=await fetch(url);if(!r.ok)throw Error('map missing');const rd=r.body.getReader(),parts=[];let n=0;
   for(;;){const{done:end,value}=await rd.read();if(end)break;parts.push(value);n+=value.length;prog(Math.min(1,n/size))}
   const b=new Blob(parts);try{store&&await store.put(url,new Response(b))}catch(_){}return b};
 try{
-  const mapFile=await getMap(f=>show(f*25,'Downloading maps'+note));window.MAPFILE=Promise.resolve(mapFile);
+  const mapFile=rebirth && await getMap(f=>show(f*25,'Downloading maps'+note));window.MAPFILE=Promise.resolve(mapFile);
   const list=[...document.querySelectorAll('script[type="text/x-run"]')],got=list.map(()=>0),size=list.map(s=>+s.dataset.size||0),total=size.reduce((a,b)=>a+b,0);
   const files=await Promise.all(list.map(async(s,i)=>{const src=s.getAttribute('data-src');if(!src)return null;
     const r=await fetch(src);if(!r.ok)throw Error(src+' is missing ('+r.status+')');

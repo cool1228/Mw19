@@ -7,7 +7,7 @@ const css=document.createElement('style');css.textContent=`#ammo,#bar,#info,#sti
 #mh .eq{right:calc(176px + env(safe-area-inset-right,0px));top:8px}`;document.head.appendChild(css);
 const h=document.createElement('div');h.id='mh';h.innerHTML='<div class="w"><img alt=""><span></span><br><b></b> <small></small></div><div class="eq"></div><div class="hp"><span></span><u><i></i></u></div>';document.body.appendChild(h);
 h.insertAdjacentHTML('beforeend','<button id="swp" style="position:absolute;right:calc(176px + env(safe-area-inset-right,0px));top:54px;pointer-events:auto;font:inherit;color:inherit;background:#0009;border:1px solid #ffffff44;padding:8px 14px">⇄ SWAP</button>');
-const go=()=>window.GS&&GS.swap().then(()=>pic='');h.querySelector('#swp').addEventListener('pointerdown',e=>{e.stopPropagation();go()});addEventListener('keydown',e=>{if(e.code=='KeyQ'&&window.UI&&UI.mode=='game')go()});
+const go=()=>window.GS&&GS.swap().then(()=>pic='');h.querySelector('#swp').addEventListener('pointerdown',e=>{e.stopPropagation();go()});addEventListener('keydown',e=>{if(!e.repeat&&e.code=='Digit2'&&window.UI&&UI.mode=='game')go()});
 const q=s=>h.querySelector(s),t=id=>document.getElementById(id)?.textContent||'';let pic='';
 setInterval(()=>{const on=window.UI&&UI.mode=='game';h.style.display=on?'block':'none';if(!on){pic='';return}
   const [am,wp='']=t('ammo').split('|').map(x=>x.trim()),[cur,res='']=am.split('/').map(x=>x.trim());
