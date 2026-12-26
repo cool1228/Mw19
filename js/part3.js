@@ -328,7 +328,7 @@ function init(){const v=GUN.vm;window.ARAY?.frame();
   p.addEventListener('pointerdown',e=>{if(e.target.tagName=='BUTTON'){apply(e.target.textContent);p.style.display='none'}});
   model.children.forEach(o=>{if(o.isSkinnedMesh&&o.visible){o.material.color.set(0xd63a00);o.material.emissive.set(0x1c0700)}});
   ready=true;apply(name)}
-function frame(){if(!ready)return;sky.position.copy(cam.position);
+function frame(){if(!ready)return;sky.position.copy(cam.position);if(MAP.on)MAP.detail(cam.position,20);
   // the shadow map is redrawn only when something it shows has moved, which keeps soft shadows affordable
   const x=Math.round(cam.position.x/4)*4,y=Math.round((cam.position.y-1.6)/4)*4,z=Math.round(cam.position.z/4)*4;sun.target.position.set(x,y,z);sun.position.set(x+18,y+42,z+29);
   model.traverse(o=>{if(o.isMesh)o.castShadow=third});const w=GUN.vm.world;w&&w.traverse(o=>{if(o.isMesh&&o.material.blending!=T.AdditiveBlending)o.castShadow=third});
