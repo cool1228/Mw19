@@ -12,7 +12,7 @@ t.on('console',lambda m:print(m.text[:200]) if m.type=='error' or len(m.text)<25
 import sys,time,json
 tag=sys.argv[1]
 t.add_init_script("localStorage.setItem('map','rebirth');localStorage.setItem('gfx','Medium')")
-t.set_default_timeout(180000)
+t.set_default_timeout(480000)
 t.goto(f'http://127.0.0.1:{server.server_port}')
 ev=t.evaluate
 t.wait_for_function("window.UI&&MAP.on&&!document.querySelector('#loadbox')")

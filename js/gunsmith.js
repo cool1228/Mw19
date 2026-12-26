@@ -128,7 +128,7 @@ async function mount(){
     display.view.load3()
     display.host.ownerDocument.querySelectorAll('[data-x="equip"] img.gs').forEach(i=>i.remove())
   }
-  WeaponAssets.trim(keep);last=sight;eye&&eye(sight?sight.y-1.6534:onSten()?.007:0)}
+  WeaponAssets.trim(keep);window.__gfx?.mats();last=sight;eye&&eye(sight?sight.y-1.6534:onSten()?.007:0)}
 let last=null;
 // called once from the weapon loader
 function fit(still,bone,inv,bind,M,origin,setEye,meshes,mbone,minv,magFix){eye=setEye;parts=[...meshes,...still.children];
@@ -163,8 +163,13 @@ function studio(){
     preview.toneMapping=T.ACESFilmicToneMapping
     preview.toneMappingExposure=.96
     preview.studioMap=GUN.reflections(preview)
+    preview.domElement.addEventListener('webglcontextlost',e=>{
+      e.preventDefault()
+      preview.studioMap?.dispose()
+      preview.studioMap=null
+      Quality.report('studio-lost')
+    })
     preview.domElement.addEventListener('webglcontextrestored',()=>{
-      preview.studioMap.dispose()
       preview.studioMap=GUN.reflections(preview)
       display?.view.paint()
     })
@@ -191,7 +196,7 @@ function viewer(o){
   const g2=cv.getContext('2d')
   let extent=new T.Vector3(),zoom=1
   cv.onwheel=e=>{e.preventDefault();zoom=T.MathUtils.clamp(zoom+e.deltaY*.001,.75,1.55);paint()}
-  const paint=()=>{const w=cv.clientWidth*1.35|0,h=cv.clientHeight*1.35|0;if(!w||!h||!model3||!o.isConnected)return;if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}if(R3.domElement.width!==w||R3.domElement.height!==h)R3.setSize(w,h,false);g2.clearRect(0,0,w,h);cam.aspect=w/h;cam.updateProjectionMatrix();cam.position.set(0,0,zoom*(Math.max(extent.y,extent.z/cam.aspect)*2.66+extent.x*.25));model3.rotation.set(pitch,yaw,0);sc.environment=R3.studioMap.texture;R3.render(sc,cam);g2.drawImage(R3.domElement,0,0)};
+  const paint=()=>{if(!R3.studioMap)return;const ratio=Math.min(1.35,Math.sqrt(1800000/Math.max(1,cv.clientWidth*cv.clientHeight))),w=cv.clientWidth*ratio|0,h=cv.clientHeight*ratio|0;if(!w||!h||!model3||!o.isConnected)return;if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}if(R3.domElement.width!==w||R3.domElement.height!==h)R3.setSize(w,h,false);g2.clearRect(0,0,w,h);cam.aspect=w/h;cam.updateProjectionMatrix();cam.position.set(0,0,zoom*(Math.max(extent.y,extent.z/cam.aspect)*2.66+extent.x*.25));model3.rotation.set(pitch,yaw,0);sc.environment=R3.studioMap.texture;R3.render(sc,cam);g2.drawImage(R3.domElement,0,0)};
   const load3=()=>{if(!o.isConnected)return;try{const w=copyWeapon();w.position.set(0,0,0);w.rotation.set(0,0,0);w.updateMatrixWorld(true);const box=bounds(w);box.getSize(extent);w.position.sub(box.getCenter(new T.Vector3()));model3&&sc.remove(model3);model3=new T.Group();model3.add(w);sc.add(model3);paint()}catch(e){console.warn(e)}};
   cv.onpointerdown=e=>{drag=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId)};cv.onpointermove=e=>{if(!drag)return;yaw+=(e.clientX-drag[0])*.012;pitch=Math.max(-.6,Math.min(.6,pitch+(e.clientY-drag[1])*.008));drag=[e.clientX,e.clientY];paint()};cv.onpointerup=cv.onpointercancel=()=>drag=null;
 
@@ -249,7 +254,7 @@ function open(d,done,at){if(d.getElementById('gsm'))return;const o=d.createEleme
       if(c==='save')store()
       observer.disconnect()
       R3.domElement.removeEventListener('webglcontextrestored',restored)
-      o.remove();R3.renderLists.dispose()
+      o.remove();R3.renderLists.dispose();R3.setSize(1,1,false)
       await restore()
       d.querySelectorAll('img.gs').forEach(i=>i.remove())
       return done&&done()

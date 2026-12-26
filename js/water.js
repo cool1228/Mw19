@@ -30,16 +30,24 @@ const matrix=new THREE.Matrix4(),mat=new THREE.ShaderMaterial({transparent:true,
     #include <encodings_fragment>
   }`});
 function init(m){mesh=m;mesh.material=mat;mesh.castShadow=mesh.receiveShadow=false;level=new THREE.Box3().setFromObject(mesh).max.y;mirror=new THREE.PerspectiveCamera()}
-function quality(px){if(px===size)return;size=px;mat.uniforms.uMap.value=null;mat.uniforms.uOn.value=px?1:0;target&&target.dispose();target=null;if(px){target=new THREE.WebGLRenderTarget(px,px);mat.uniforms.uMap.value=target.texture}}
+let updated=-Infinity
+function quality(px){if(px===size)return;updated=-Infinity;size=px;mat.uniforms.uMap.value=null;mat.uniforms.uOn.value=px?1:0;target&&target.dispose();target=null;if(px){target=new THREE.WebGLRenderTarget(px,px);mat.uniforms.uMap.value=target.texture}}
 const pos=new THREE.Vector3(),dir=new THREE.Vector3(),up=new THREE.Vector3(),plane=new THREE.Plane(),clip=new THREE.Vector4(),q=new THREE.Vector4();
 function render(){if(!mesh)return;time.value=performance.now()*.001%3600;mat.uniforms.uFog.value.copy(scene.fog.color);mat.uniforms.uDen.value=scene.fog.density;
-  if(!size||cam.position.y<=level)return;cam.updateMatrixWorld();
+  if(!size||cam.position.y<=level)return
+  const now=performance.now()
+  if(now-updated<(size>256?65:110))return
+  updated=now
+  cam.updateMatrixWorld();
   // the camera mirrored in the water plane
   pos.setFromMatrixPosition(cam.matrixWorld);pos.y=2*level-pos.y;cam.getWorldDirection(dir);dir.y=-dir.y;up.set(0,1,0).applyQuaternion(cam.quaternion);up.y=-up.y;
   mirror.position.copy(pos);mirror.up.copy(up);mirror.lookAt(dir.add(pos));mirror.far=cam.far;mirror.updateMatrixWorld();mirror.projectionMatrix.copy(cam.projectionMatrix);
   matrix.set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1).multiply(mirror.projectionMatrix).multiply(mirror.matrixWorldInverse);
   // tilt the near plane onto the water so nothing below it shows up in the mirror
-  plane.set(new THREE.Vector3(0,1,0),-level).applyMatrix4(mirror.matrixWorldInverse);clip.set(plane.normal.x,plane.normal.y,plane.normal.z,plane.constant);
+  plane.set(up.set(0,1,0),-level).applyMatrix4(mirror.matrixWorldInverse);clip.set(plane.normal.x,plane.normal.y,plane.normal.z,plane.constant);
   const p=mirror.projectionMatrix.elements;q.set((Math.sign(clip.x)+p[8])/p[0],(Math.sign(clip.y)+p[9])/p[5],-1,(1+p[10])/p[14]);clip.multiplyScalar(2/clip.dot(q));p[2]=clip.x;p[6]=clip.y;p[10]=clip.z+1;p[14]=clip.w;
-  const shadows=R.shadowMap.needsUpdate;R.shadowMap.needsUpdate=false;mesh.visible=false;R.setRenderTarget(target);R.clear();R.render(scene,mirror);R.setRenderTarget(null);mesh.visible=true;R.shadowMap.needsUpdate=shadows}
+  const shadows=R.shadowMap.needsUpdate;R.shadowMap.needsUpdate=false;mesh.visible=false;const prior=R.getRenderTarget()
+  try{MAP.cull(mirror,false);R.setRenderTarget(target);R.render(scene,mirror)}
+  finally{R.setRenderTarget(prior);mesh.visible=true;R.shadowMap.needsUpdate=shadows}
+}
 return{time,glsl,init,quality,render,get level(){return level}}})();

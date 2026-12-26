@@ -1,9 +1,9 @@
 // Rebirth Island: loader, fast collision grid and the Arena / Rebirth choice
 window.MAP=(()=>{
 let on=false;try{on=localStorage.getItem('map')=='rebirth'}catch(_){}
-const CELL=6,grid=new Map(),big=[],meshes=[];let cache={},built=false;
+const CELL=6,grid=new Map(),big=[],meshes=[];let built=false;
 const M={on:false,preferred:on,available:false,spawn:[-4,1.05,4],spots:null};
-const reductions=new Map(),chunks=[]
+const reductions=new Map(),chunks=[],drawables=[]
 async function reduced(){
   if(!window.DecompressionStream)return
   try{
@@ -30,6 +30,7 @@ M.load=async()=>{
   g.scene.traverse(o=>{if(!o.isMesh)return;const j=g.parser.json
     const id=g.parser.associations.get(o).index
     o.userData.surface=j.meshes[j.nodes[id].mesh].primitives[0].material
+    o.userData.image=j.materials[o.userData.surface].pbrMetallicRoughness?.baseColorTexture?.index
     o.geometry.computeVertexNormals();o.geometry.computeBoundingSphere();o.geometry.computeBoundingBox()});
   await pending;return g};
 function tri(m,i,t){
@@ -60,10 +61,24 @@ function cast(rc,out){const o=rc.ray.origin,d=rc.ray.direction;// Audio impact r
   if(obj)out.push({distance:dist,point:best.clone(),object:obj,face})}
 // All island nodes use world coordinates. Each cell owns only index lists.
 M.chunk=(list,root,sea)=>{
-  const v=new THREE.Vector3()
+  // 192 two-triangle cards share seven textures. They used to each
+  // allocate a VAO, shader binding and draw even when only a few pixels tall.
+  const cards=new Map(),v=new THREE.Vector3()
   for(const o of list){
     if(o===sea)continue
     const src=o.geometry,ix=src.index.array,pos=src.attributes.position.array,cells=new Map()
+    if(ix.length===6&&[33,34,35,36,39,40,41].includes(o.userData.image)){
+      const key=o.userData.image
+      if(!cards.has(key))cards.set(key,{material:o.material,position:[],normal:[],uv:[]})
+      const batch=cards.get(key)
+      for(const i of ix)for(const name of ['position','normal','uv']){
+        const a=src.attributes[name]
+        batch[name].push(a.getX(i),a.getY(i))
+        if(a.itemSize===3)batch[name].push(a.getZ(i))
+      }
+      o.visible=false
+      continue
+    }
     for(let i=0;i<ix.length;i+=3){
       const a=3*ix[i],b=3*ix[i+1],c=3*ix[i+2]
       const key=Math.floor((pos[a]+pos[b]+pos[c])/96)*1024+Math.floor((pos[a+2]+pos[b+2]+pos[c+2])/96)
@@ -84,12 +99,23 @@ M.chunk=(list,root,sea)=>{
       const full=make(ids),alt=reductions.get(o.userData.surface+':'+key)
       const mesh=new THREE.Mesh(full,o.material)
       mesh.matrixAutoUpdate=false;mesh.castShadow=mesh.receiveShadow=true
-      root.add(mesh)
+      root.add(mesh);drawables.push(mesh)
       if(alt?.count===ids.length)chunks.push({mesh,box,full,far:make(alt.ix)})
     }
     o.visible=false
   }
+  for(const batch of cards.values()){
+    const g=new THREE.BufferGeometry()
+    for(const name of ['position','normal','uv'])g.setAttribute(name,new THREE.Float32BufferAttribute(batch[name],name==='uv'?2:3))
+    const mesh=new THREE.Mesh(g,batch.material)
+    mesh.receiveShadow=mesh.castShadow=true;mesh.matrixAutoUpdate=false;root.add(mesh)
+  }
   reductions.clear()
+}
+const frustum=new THREE.Frustum(),vp=new THREE.Matrix4()
+M.cull=(camera,includeShadows)=>{
+  frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+  for(const mesh of drawables)mesh.visible=includeShadows||frustum.intersectsBox(mesh.geometry.boundingBox)
 }
 M.detail=(eye,range)=>{
   for(const c of chunks){
@@ -100,16 +126,52 @@ M.detail=(eye,range)=>{
 }
 M.terrain=()=>meshes.find(o=>o.userData.surface===253)
 M.ready=list=>{build(list);list.forEach((m,i)=>m.raycast=i?()=>{}:cast)};
-// Each nearby triangle is prepared once, with its box and normal, so a physics tick only touches what is in reach
-const made=new Map();let stamp=0;
-const prep=t=>{const n=t.getNormal(new THREE.Vector3()),v=[t.a,t.b,t.c],lo=k=>Math.min(...v.map(p=>p[k])),hi=k=>Math.max(...v.map(p=>p[k]));return{tri:t,n,x0:lo('x'),x1:hi('x'),y0:lo('y'),y1:hi('y'),z0:lo('z'),z1:hi('z'),s:0}};
-let bigP;
-M.near=P=>{const out=[];if(made.size>18000){cache={};made.clear()}stamp++;const R=.65,take=e=>{if(e.s!==stamp){e.s=stamp;if(e.x0<=P.x+R&&e.x1>=P.x-R&&e.z0<=P.z+R&&e.z1>=P.z-R&&e.y1>=P.y-1&&e.y0<=P.y+2.4)out.push(e)}};
-  for(const e of bigP||(bigP=big.map(b=>prep(b.tri))))take(e);
-  for(let x=Math.floor((P.x-R)/CELL);x<=Math.floor((P.x+R)/CELL);x++)for(let z=Math.floor((P.z-R)/CELL);z<=Math.floor((P.z+R)/CELL);z++){
-    const k=x+','+z;let c=cache[k];if(!c){const g=grid.get(k)||[];c=cache[k]=[];for(let i=0;i<g.length;i+=2){const id=g[i]*1e7+g[i+1];let e=made.get(id);if(!e)made.set(id,e=prep(tri(g[i],g[i+1],new THREE.Triangle())));c.push(e)}}
-    for(const e of c)take(e)}
-  return out};
+// Only the current player's neighbourhood is hot. Refresh after 1 m of
+// movement and keep a matching guard band on every query boundary.
+const anchor=new THREE.Vector3(Infinity,Infinity,Infinity)
+const scratch=new THREE.Triangle(),nearby=[],seen=new Set()
+let length=0
+function include(t,x,y,z){
+  const {a,b,c}=t
+  const x0=Math.min(a.x,b.x,c.x),x1=Math.max(a.x,b.x,c.x)
+  if(x0>x+1.65||x1<x-1.65)return
+  const z0=Math.min(a.z,b.z,c.z),z1=Math.max(a.z,b.z,c.z)
+  if(z0>z+1.65||z1<z-1.65)return
+  const y0=Math.min(a.y,b.y,c.y),y1=Math.max(a.y,b.y,c.y)
+  if(y1<y-2||y0>y+3.4)return
+  const slot=nearby[length]??={tri:new THREE.Triangle(),n:new THREE.Vector3()}
+  slot.tri.copy(t);t.getNormal(slot.n)
+  slot.x0=x0;slot.x1=x1;slot.y0=y0;slot.y1=y1;slot.z0=z0;slot.z1=z1
+  length++
+}
+function rebuild(pos){
+  const {x,y,z}=pos
+  length=0;seen.clear()
+  for(const entry of big)include(entry.tri,x,y,z)
+  for(let u=Math.floor((x-1.65)/CELL);u<=Math.floor((x+1.65)/CELL);u++){
+    for(let v=Math.floor((z-1.65)/CELL);v<=Math.floor((z+1.65)/CELL);v++){
+      const pairs=grid.get(u+','+v)
+      if(!pairs)continue
+      for(let i=0;i<pairs.length;i+=2){
+        const m=pairs[i],j=pairs[i+1],id=m*1e7+j
+        if(seen.has(id))continue
+        const count=length
+        include(tri(m,j,scratch),x,y,z)
+        if(count!==length)seen.add(id)
+      }
+    }
+  }
+  anchor.copy(pos)
+}
+M.near=pos=>{
+  const {x,y,z}=pos,out=[]
+  if(Math.abs(anchor.x-x)>1||Math.abs(anchor.y-y)>1||Math.abs(anchor.z-z)>1)rebuild(pos)
+  for(let i=0;i<length;i++){
+    const e=nearby[i]
+    if(e.x0<=x+.65&&e.x1>=x-.65&&e.z0<=z+.65&&e.z1>=z-.65&&e.y1>=y-1&&e.y0<=y+2.4)out.push(e)
+  }
+  return out
+}
 // Walking: the body only collides sideways and overhead, and the feet follow the floor at a limited speed.
 // Anything up to STEP high is climbed like a ramp, and no contact can throw the player upward.
 const STEP=.5,RAD=.35,c=new THREE.Vector3(),q=new THREE.Vector3(),n=new THREE.Vector3();
@@ -131,7 +193,7 @@ M.walk=(P,vel,height,was,dt)=>{
   if(walking&&sp>.5){let sum=floor,k=1;for(const o of[-.3,.3]){const y=floorAt(list,P.x+vel.x/sp*o,P.z+vel.z/sp*o,floor-.35,floor+.35);if(y!==null){sum+=y;k++}}target=sum/k}
   if(!walking){P.y=Math.max(P.y,target);vel.y=0;return true}
   P.y+=Math.max(-8*dt,Math.min(Math.max(2.5,sp*1.1)*dt,target-P.y));vel.y=0;return true};
-M.all=function*(){const t=new THREE.Triangle(),v={tri:t};for(let m=0;m<meshes.length;m++){const n=meshes[m].geometry.index.count;for(let i=0;i<n;i+=3){tri(m,i,t);yield v}}};
+M.all=function*(){const t=new THREE.Triangle(),v={tri:t};for(let m=0;m<meshes.length;m++){v.surface=meshes[m].userData.surface;const n=meshes[m].geometry.index.count;for(let i=0;i<n;i+=3){tri(m,i,t);yield v}}};
 M.set=id=>{
   if(!['arena','rebirth'].includes(id)||!M.activate||id==='rebirth'&&!M.available)return false
   if((id==='rebirth')!==M.on)M.activate(id)

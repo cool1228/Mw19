@@ -74,6 +74,9 @@ html body #pz{width:42px;height:42px;background:#131417c0;border:1px solid #ffff
 <script type="text/x-run" data-src="js/weapon-runtime.js" data-size="5000"></script>
 <script type="text/x-run" data-src="js/bench.js" data-size="9200"></script>
 <script type="text/x-run" data-src="js/gunsmith.js" data-size="8000"></script><script type="text/x-run" data-src="js/hud.js" data-size="3000"></script>
+<script type="text/x-run" data-src="js/impacts.js" data-size="3000"></script>
+<script type="text/x-run" data-src="js/ground.js" data-size="4000"></script>
+<script type="text/x-run" data-src="js/quality.js" data-size="6500"></script>
 <script type="text/x-run" data-src="js/map.js" data-size="6000"></script><script type="text/x-run" data-src="js/water.js" data-size="4000"></script><script type="text/x-run" data-src="js/part3.js" data-size="2215522"></script>
 <script type="text/x-run" data-src="vendor/GLTFExporter.js" data-size="70000"></script>
 <script type="text/x-run">
@@ -99,11 +102,7 @@ function setting(k,v){const[c,n]=k.split('.'),C=SET.C,a=UI.apply;
   else if(c=='Keyboard & Mouse'){if(KEYS[n]){const old=C.keys[KEYS[n]];for(const x in C.keys)if(C.keys[x]==v)C.keys[x]=old;C.keys[KEYS[n]]=v;SET.save();return}
     const m={'Horizontal sensitivity':['sensH',v/6],'Vertical sensitivity':['sensV',v/6],'ADS sensitivity':['ads',v],'ADS mode':['adsMode',v=='Toggle'?'Toggle':'Default'],'Sprint behavior':['sprintMode',v],'Slide behavior':['slideMode',v=='Hold crouch'?'Hold':'Press'],'Automatic sprint':['auto',v=='On'],'Invert vertical aim':['invert',v=='On']}[n];m&&a(...m)}
   else if(c=='Audio'){const m={'Master volume':'vMaster','Environment volume':'vMusic','Weapon volume':'vWeapon','Footstep volume':'vSteps','Interface volume':'vUi'}[n];m&&a(m,v/100)}
-  else if(k=='Graphics.Preset'){if(v!='Custom')a('preset',v)}
-  else if(k=='Graphics.FPS limit')a('fps',v=='Unlimited'?0:+v);
-  else if(k=='Graphics.Resolution scale')a('res',v/100)
-  else if(k=='Graphics.Ambient occlusion')a('ao',v)
-  else if(k=='Graphics.Effects quality')a('fx',v=='Low'?'Low':'High')
+  else if(c=='Graphics')Quality.change(n,v)
   else if(c=='Mobile'){const m={'Touch aim sensitivity':['touch',v/6],'ADS sensitivity':['touchAds',v],'Joystick size':['stickScale',v/100],'Joystick type':['stickFixed',v=='Fixed'],'Automatic sprint':['auto',v=='On'],'ADS mode':['adsMode',v],'Left-handed mode':['lefty',v=='On'],'Gyroscope':['gyro',v!='Off'],'Gyroscope sensitivity':['gyroSens',v],'Button size':['btnScale',v/100],'Button opacity':['btnOp',v/100]}[n];m&&a(...m)}
   else if(c=='Controller'){const m={'Horizontal sensitivity':['padX',v/6],'Vertical sensitivity':['padY',v/6],'Left stick deadzone':['dead',v/100],'ADS mode':['adsMode',v=='Toggle'?'Toggle':'Default'],'Sprint behavior':['sprintMode',v]}[n];m&&a(...m)}}
 function make(){f=document.createElement('iframe');f.id='lobbyframe';f.title='Lobby';f.allow='gamepad; autoplay';
@@ -200,7 +199,7 @@ function lobby(dt,t){const wide=Math.max(1,innerWidth/innerHeight);lcam.aspect=i
 function frame(t){const dt=Math.min(.05,(t-lt)/1000||0);lt=t;
   if(mode=='game'){hud(dt);return false}
   if(mode=='lobby'){}
-  else if(mode=='paused'&&dirty){dirty=false;const z=vfov(hfov);cam.fov=z;cam.updateProjectionMatrix();GFX.frame();R.render(scene,cam);GUN.draw(.001)}
+  else if(mode=='paused'&&dirty){dirty=false;const z=vfov(hfov);cam.fov=z;cam.updateProjectionMatrix();GFX.frame();if(MAP.on)MAP.cull(cam,R.shadowMap.enabled&&R.shadowMap.needsUpdate);R.render(scene,cam);GUN.draw(.001)}
   return true}
 
 // ---------- HUD ----------
@@ -260,7 +259,7 @@ function render(){const ig=mode=='paused'&&tab=='settings';SWAP((mode=='lobby'||
   root.innerHTML=nav+`<div id="body">${({play:playMenu,weapons,operators,settings,pause:pauseMenu})[tab]()}</div>`;
   const p=root.querySelector('.panel');if(tab=='weapons'&&window.STIM)p.querySelector('[data-a="equipW"]').insertAdjacentHTML('afterend',STIM.card());p.dataset.k=tab+stab;p.scrollTop=y}
 function apply(k,v){const w=WEAPONS.mp5;
-  if(k=='preset'){C.shadows=C.reflect=C.ao='Preset';GFX.apply(v)}
+  if(k=='preset'){Quality.reset();GFX.apply(v)}
   else if(k=='hfov'||k=='vmFov'||k=='adsZoom'||k=='adsRel'){if(k=='hfov')hfov=+v;else w[k]=k=='adsRel'?v:+v;
     try{localStorage.setItem('fov',JSON.stringify([hfov,w.vmFov,w.adsZoom]));localStorage.setItem('adsrel',w.adsRel?'1':'0')}catch(_){}}
   else{C[k]=typeof C[k]=='number'?+v:v;if(['res','shadows','reflect','ao'].includes(k))GFX.apply(GFX.name);if(k=='fps'){cap=C.fps;nextF=0}if(k[0]=='v')SFX.vol();if(k=='gyro')gyro();if(['btnScale','btnOp','stickScale','stickFixed','lefty'].includes(k))place()}

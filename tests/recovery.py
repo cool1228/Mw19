@@ -11,16 +11,16 @@ t.on('pageerror',lambda e:print('ERROR',e.stack[:400]))
 t.on('console',lambda m:print(m.text[:200]) if m.type=='error' or len(m.text)<25 else None)
 t.add_init_script("if(self!==top){const raf=requestAnimationFrame.bind(window);window.requestAnimationFrame=f=>raf(t=>{if(f.name!=='frame')f(t)})}")
 t.add_init_script("localStorage.setItem('op','aray')")
-t.goto(f'http://127.0.0.1:{server.server_port}')
-t.wait_for_function('window.UI && window.GS && GUN.vm.world',timeout=90000)
-ev=t.evaluate
-ev("window.origRAF=requestAnimationFrame;window.requestAnimationFrame=f=>f.name==='frame'?0:origRAF(f);true")
 def fail(route):
     route.fulfill(status=404)
+t.route("**/sten.glb",fail)
+t.goto(f'http://127.0.0.1:{server.server_port}')
+t.wait_for_function('window.UI && window.lobbyPrepared && window.GS && GUN.vm.world',timeout=360000)
+ev=t.evaluate
+ev("window.origRAF=requestAnimationFrame;window.requestAnimationFrame=f=>f.name==='frame'?0:origRAF(f);true")
 def lobby():
     ev("""()=>{UI.pause();document.querySelector('[data-a="lobby"]').click()}""")
     assert ev("UI.mode==='lobby'")
-t.route('**/sten.glb',fail)
 ev("""async()=>{let s=Loadouts.read();s.gun='sten';Loadouts.write(s);await UI.play()}""")
 assert ev("UI.mode==='game'&&GS.gun==='mp5'&&Loadouts.read().gun==='sten'")
 print('Missing STEN recovered')

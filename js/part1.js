@@ -4,7 +4,7 @@ const SET=(()=>{
 const ACT=[['forward','Forward','KeyW',-1],['back','Back','KeyS',-1],['left','Left','KeyA',-1],['right','Right','KeyD',-1],['jump','Jump','Space',0],['slide','Crouch / slide','KeyC',1],['sprint','Sprint (x2 tac)','ShiftLeft',10],['walk','Walk','KeyX',-1],['fire','Fire','',7],['ads','Aim','',6],['reload','Reload','KeyR',2],['inspect','Inspect','KeyI',3],['view','Change view','KeyV',8],['skin','Next skin','KeyG',12],['stim','Tactical Stim','KeyQ',13],['knife','Throwing Knife','KeyE',5],['menu','Pause','Tab',9]];
 const defs=()=>({mouse:1,touch:1,padX:1,padY:1,sensH:1,sensV:1,ads:1,touchAds:1,dead:.12,invert:false,
  sprintMode:'Hold',slideMode:'Press',adsMode:'Default',auto:false,swapMouse:false,
- res:1,fps:0,shadows:'Preset',aa:true,reflect:'Preset',ao:'Preset',fx:'High',shake:1,bob:1,
+ graphics:{},res:1,fps:0,shadows:'Preset',aa:true,reflect:'Preset',ao:'Preset',fx:'High',shake:1,bob:1,
  btnScale:1,btnOp:.75,stickScale:1,stickFixed:false,lefty:false,gyro:false,gyroSens:1,layout:{},
  vMaster:.8,vWeapon:.8,vSteps:.6,vMusic:.4,vUi:.6,skin:0,
  keys:Object.fromEntries(ACT.map(a=>[a[0],a[2]])),pad:Object.fromEntries(ACT.map(a=>[a[0],a[3]]))});
