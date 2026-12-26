@@ -12,6 +12,7 @@ const WEAPONS={mp5:{name:'MP5',model:MP5_SRC,damage:24,headMult:1.6,rpm:800,mag:
   hipOffset:{pos:[.106,.01,-.045],rot:[2,11,-5]},adsOffset:{pos:[0,0,0],rot:[0,0,0]},material:{metalness:.35,roughness:.6,envMapIntensity:.55,metalnessMap:null,roughnessMap:null}}};
 // A skin is data only: per slot, any MeshStandardMaterial settings, plus optional camo colors.
 // same list, order and colours as the lobby's finishes
+const SKINS_EXTRA={name:'Diamond',body:{img:true}};
 const SKINS=[
  {name:'Factory',body:{}},
  {name:'Gilded',body:{color:0xd79a2b,metalness:.65,roughness:.38}},
@@ -77,6 +78,7 @@ const IK=(()=>{const arms={};
       up.quaternion.slerp(au,1-w);low.quaternion.slerp(al,1-w);up.updateMatrixWorld(true);
       if(w>.5){setWorld(hand,basis(f,p).multiply(A.fix));for(const[b,q]of A.fingers)b.quaternion.copy(q)}
       up.updateMatrixWorld(true)}}})();
+SKINS.push(SKINS_EXTRA);
 const GUN=(()=>{
 let wflash;
 let armL;
@@ -86,6 +88,7 @@ let noLock=false;document.addEventListener('pointerlockerror',()=>noLock=true);
 const mats={},$g=id=>document.getElementById(id);
 const origs={};
 function material(i,slot){const o=origs[slot];if(!i)return o;const key=i+slot;if(mats[key])return mats[key];
+  if(SKINS[i].body.img){const d=o.clone();d.map=GS.diamond();d.metalness=.75;d.roughness=.22;return mats[key]=d}
   const {camo,color,metalness,roughness}=SKINS[i].body,m=o.clone(),img=o.map.image,c=document.createElement('canvas');c.width=c.height=1024;const g=c.getContext('2d');
   g.fillStyle=camo?camo[0]:'#'+color.toString(16).padStart(6,'0');g.fillRect(0,0,1024,1024);
   if(camo)for(let n=0;n<160;n++){g.fillStyle=camo[1+n%2];g.beginPath();g.ellipse(n*431%1024,n*733%1024,30+n%53,18+n%31,n,0,7);g.fill()}
@@ -127,13 +130,14 @@ async function loadGun(){const gltf=cfg.model.endsWith('.glb')?await new Promise
   for(const o of skinned){const g=o.geometry.clone(),p=g.attributes.position,t=V(0,0,0);o.skeleton.update();
     for(let i=0;i<p.count;i++){o.boneTransform(i,t);t.applyMatrix4(o.matrixWorld).sub(R0);g.attributes.position.setXYZ(i,t.x,t.y,t.z)}
     g.deleteAttribute('skinIndex');g.deleteAttribute('skinWeight');g.computeVertexNormals();const m=new T.Mesh(g,o.material);m.userData.slot=o.userData.slot;still.add(m)}
-  window.GS&&GS.fit(still,body.skeleton.bones[bi],body.skeleton.boneInverses[bi],body.bindMatrix,M,R0,h=>{adsP=V(0,0,-cfg.adsDist).sub(cs([cfg.rear[0],cfg.rear[1]+h,cfg.rear[2]]).applyQuaternion(adsR))});
+  window.GS&&GS.fit(still,body.skeleton.bones[bi],body.skeleton.boneInverses[bi],body.bindMatrix,M,R0,h=>{adsP=V(0,0,-cfg.adsDist).sub(cs([cfg.rear[0],cfg.rear[1]+h,cfg.rear[2]]).applyQuaternion(adsR))},skinned,...(m=>{const i=m.geometry.attributes.skinIndex.getX(0),sk=body.skeleton,P=j=>new T.Matrix4().multiplyMatrices(sk.bones[j].matrixWorld,sk.boneInverses[j]);return[sk.bones[i],sk.boneInverses[i],P(i).invert().multiply(P(bi))]})(skinned.find(o=>o.material.name=='mp5_mag')));
   return{gun,still}}
 function reflections(){const e=new T.Scene();e.background=new T.Color(0x56606c);
   for(const[col,x,y,z,w,h]of[[0xffffff,0,6,0,9,9],[0xbfd4e8,-6,1,-2,4,6],[0xffd9a8,6,0,3,3,5],[0x3a332c,0,-6,0,14,14]]){
     const p=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({color:col,side:T.DoubleSide}));p.position.set(x,y,z);p.lookAt(0,0,0);e.add(p)}
   const g=new T.PMREMGenerator(R);vs.environment=g.fromScene(e,.04).texture;g.dispose()}
-function setSkin(i){skin=i%SKINS.length;for(const g of[rig,world])g&&g.traverse(m=>{if(m.userData.slot){m.material=material(skin,m.userData.slot);m.material.clippingPlanes=[gunClip]}});window.__gfx&&window.__gfx.mats();hud()}
+function setSkin(i){skin=i%SKINS.length;for(const g of[rig,world])g&&g.traverse(m=>{if(m.userData.slot){m.material=material(skin,m.userData.slot);m.material.clippingPlanes=[gunClip]}});window.__gfx&&window.__gfx.mats();window.GS&&GS.refresh();hud()}
+window.GSAMMO=next=>{const prev=[ammo,reserve];[ammo,reserve]=next||[cfg.mag,cfg.reserve];reload=0;hud();return prev};
 function keepSkin(i){setSkin(i);SET.C.skin=skin;SET.save()}
 const hud=()=>{if(ready)$g('ammo').textContent=(reload>0?'Reloading':ammo+' / '+reserve)+'  |  '+cfg.name+', '+SKINS[skin].name};
 function startReload(){if(!ready||STIM.active||reload>0||ammo>=cfg.mag)return;if(!reserve)reserve=cfg.reserve;reload=cfg.reload;SFX.reload();if(acts.reload){const x=acts.reload;x.reset().play();x.timeScale=x.getClip().duration/cfg.reload}hud()}

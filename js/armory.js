@@ -1,5 +1,5 @@
 // Warzone-style loadout picker, added on top of the lobby page
-window.ARMORY=w=>{const d=w.document,css=d.createElement('style');
+window.ARMORY=w=>{window.SFX=window.SFX||SFX;const d=w.document,css=d.createElement('style');
 css.textContent=`.card.ok{opacity:1!important;cursor:pointer;filter:none!important}.card.ok::before,.card.ok::after,.card.ok svg.lock{display:none!important}
 .mid div.card.ok{opacity:1!important}.mid div.card.ok>.ic:last-child{display:none!important}
 .mid div.card.ok{border-color:#8a93a0}.mid div.card.ok small{color:#fff}
@@ -20,7 +20,7 @@ w.setInterval(pics,700);
 // the lobby's own gunsmith slot buttons open the real attachment list
 const SLOTS={Muzzle:'muzzle',Barrel:'barrel',Laser:'laser',Optic:'optic',Stock:'stock',Underbarrel:'under',Ammunition:'mag'};
 d.addEventListener('click',e=>{const p=e.target.closest&&e.target.closest('[data-slot]'),s=p&&SLOTS[p.dataset.slot];if(!s||!window.GS)return;e.stopPropagation();e.preventDefault();GS.open(d,null,s)},true);
-const SK=['factory','gilded','dune','arctic','crimson'];let sil='';
+const SK=['factory','gilded','dune','arctic','crimson','diamond'];let sil='';
 function open(kind){d.getElementById('arm')?.remove();const o=d.createElement('div');o.id='arm';d.body.appendChild(o);
   const gun=kind=='Primary weapon',W=WEAPONS.mp5,cur=SK[SET.C.skin]||'factory';
   const items=gun?SK.map(s=>[s,'MP5 · '+s[0].toUpperCase()+s.slice(1),s==cur]):kind=='Lethal'?[['k','Throwing Knife',true]]:[['s','Stim',true]];
